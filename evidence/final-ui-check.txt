@@ -1,0 +1,12 @@
+Final preview-cleanup check
+static/app.js SHA256: be92c45e8d46f015a17e2a5cf5fdd67e9c6f65003683963db65bec422417454b
+Command: node --check static/app.js
+
+Exit code: 0
+Command: node tests/tile_state_check.js
+PASS: all tile bounds, waiting/running/complete states and retry identity
+Exit code: 0
+Command: node tests/tile_loader_check.js
+PASS: bounded tile loads, failure recovery and queued-request cancellation
+Exit code: 0
+PASS: syntax and existing tile state/loader checks; actual browser operation remains manual.

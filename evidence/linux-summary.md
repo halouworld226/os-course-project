@@ -10,4 +10,4 @@ The user launched the prepared verification script in their Ubuntu WSL 2 termina
 - A separate TCP evidence run produced three complete jobs, 68 unique committed tiles, 70 dispatches, two worker exits and two requeues. Six distinct PIDs cover the four initial slots and two replacements.
 - `linux-receipt.json` binds the verified input archive and records successful checks. `linux-suite.txt` is the complete actual output. `linux-tcp.json` contains the real per-job/per-attempt events.
 
-This package update adds documentation and evidence only; executable/test source is unchanged from the tested archive. These results do not establish browser visual layout, optional cache/backup/crash-resumption behavior, or injected hardware/thread-creation failures.
+The C++/Python backend and test source remain unchanged from the tested archive. A later final review corrected only two minor browser preview cleanup details in static/app.js; JavaScript syntax/module checks were rerun for that update. These results do not establish browser visual layout, optional cache/backup/crash-resumption behavior, or injected hardware/thread-creation failures.

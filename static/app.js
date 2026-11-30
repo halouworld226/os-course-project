@@ -19,6 +19,9 @@ function makeImageQueue() {
 
 function tileImage(ticket, tileId) {
   const key = `${ticket}/${tileId}`;
+  // Terminal failures reclaim their on-disk tiles. Keep already cached
+  // pixels, but never keep retrying files that no longer exist.
+  if (currentJob?.state === 'failed') return tileImages.get(key)?.image || null;
   let entry = tileImages.get(key);
   if (!entry) {
     entry = {image: null, pending: false, retryAt: 0};
@@ -175,6 +178,8 @@ function killButton(pid) {
 }
 
 function selectJob(ticket) {
+  makeImageQueue();
+  tileImages.clear();
   currentTicket = ticket;
   currentJob = null;
   $('#tile-select').value = '';
@@ -183,6 +188,7 @@ function selectJob(ticket) {
 
 function renderJob(job) {
   const changed = !currentJob || currentJob.state !== job.state || currentJob.ticket !== job.ticket || currentJob.status?.events?.length !== job.status?.events?.length;
+  if (job.state === 'failed' && currentJob?.state !== 'failed') makeImageQueue();
   currentJob = job;
   $('#result-title').textContent = `${operationNames[job.operation]} · ${stateNames[job.state] || job.state}`;
   const status = job.status;

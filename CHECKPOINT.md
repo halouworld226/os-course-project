@@ -8,7 +8,7 @@
 2. 核心修正已完成，保留 C++ 共享四进程池和 inode 镜像架构。
 3. Windows 与 Linux 自动验收均通过。Linux 校验交付 ZIP 的 SHA-256 和全部成员后，在原生 /tmp 解压、编译和执行；未从管道测试推定网络通过。
 4. 独立代码复查和修复验证已完成；含源码、样例、构建、测试及设计／协议／存储／演示说明。
-5. 干净解压复跑已通过：从 ZIP 新目录解压、校验全部成员，重新构建六个目标并通过同样 19 个测试入口。最终包的运行／测试源码逐文件与该复跑目录一致；之后仅更新文档和证据文件。解压复跑日志见 evidence/windows-clean-extraction.txt。
+5. 干净解压复跑已通过：从 ZIP 新目录解压、校验全部成员，重新构建六个目标并通过同样 19 个测试入口。后端和测试源码仍与该复跑目录一致；此后补充文档、证据及两处轻微前端预览清理。新前端检查见 evidence/final-ui-check.txt，解压复跑日志见 evidence/windows-clean-extraction.txt。
 
 ## Windows 已验证范围
 
@@ -40,7 +40,7 @@
 
 真实网络验证了两个同时连接的用户、高优先级插入、管理员终止、Linux `kill -9`、退出／重派／唯一计数、独立串行像素对比、重启导出，以及真实 HTTP 登录／上传／预览／下载／权限和新网页目录发现。事件文件中三个作业均完成，共 68 个唯一提交、70 次派发、两次退出和两次重入队，出现六个真实 PID（四个初始 worker 加两次替换）。
 
-证据见 evidence/linux-suite.txt、linux-tcp.json、linux-receipt.json、linux-summary.md。记录绑定原交付 ZIP SHA-256 `ba40f9aee199a08076471ee2c49ec0a658cad277dc25752a5d0e57094d6b51f7`；本次仅更新文档和证据，运行／测试源码与 Linux 实测版本逐字节一致。
+证据见 evidence/linux-suite.txt、linux-tcp.json、linux-receipt.json、linux-summary.md。记录绑定原交付 ZIP SHA-256 `ba40f9aee199a08076471ee2c49ec0a658cad277dc25752a5d0e57094d6b51f7`。C++／Python 后端和测试代码与 Linux 实测版本逐字节一致；最后复查仅修正 static/app.js 的两处轻微预览队列清理，JS 语法和模块检查通过，实际界面仍需人工复核。
 
 仍需人工复核浏览器登录、文件选择上传、画布像素／颜色、队列／时间线、下载及页面布局。自动 HTTP 测试不替代视觉检查。英文报告、PPT、成员贡献和现场截图需全组依据真实运行补齐。
 
