@@ -1,6 +1,6 @@
-# Release candidate, 2026-11-30
+# Linux acceptance build, 2026-11-30
 
-Implements the mandatory base program and supplies source/tests/samples. This is a candidate: Linux execution, actual TCP/HTTP connectivity and live browser visuals remain unverified in the producing environment. CHECKPOINT.md records actual evidence and limits.
+Implements the mandatory base program and supplies source/tests/samples. Windows and Ubuntu WSL 2 strict builds and acceptance checks passed, including actual TCP/HTTP clients and external Linux worker termination. Live browser visuals still require manual confirmation. CHECKPOINT.md records actual evidence and limits.
 
 - Accepted web jobs promptly reach the shared scheduler, including a third high-priority arrival behind two normal jobs.
 - Owner-filtered LIST discovers completed jobs from the inode image. Binding reconciles fast completion/import races without duplicate tickets.
@@ -11,4 +11,4 @@ Implements the mandatory base program and supplies source/tests/samples. This is
 - Completion/cleanup ownership starts before scheduler admission, with FIFO handshake and reserved future capacity. Incomplete files are reclaimed; terminal diagnostics are bounded and excluded from ACTIVE.
 - Added regression/acceptance checks, serial comparisons, external process termination, HTTP parser and actual HTTP/TCP tests, Linux CI, sample images and English design/protocol/demo documentation.
 
-An independent review found six principal defect classes, followed by one repair pass and a full strict Windows non-network suite. Linux descriptor behavior and direct thread-creation failure injection were not observed here. No optional cache, backup or server-crash resumption guarantee is claimed.
+An independent review found six principal defect classes, followed by repairs and complete Windows/clean-extraction/Linux suites. Linux receipt/evidence files are included. This update changes documentation and evidence only; runtime/test source is byte-identical to the tested ZIP. Specific descriptor-race interleavings and thread-creation failure were not directly injected. No optional cache, backup or server-crash resumption guarantee is claimed.

@@ -1,6 +1,6 @@
 # 并行图像处理与故障恢复系统
 
-2026-11-30 发布候选版。功能要求和验收对应见 [REQUIREMENTS.md](REQUIREMENTS.md)，实际验证结果见 [CHECKPOINT.md](CHECKPOINT.md)。完整现场演示见 [DEMO.md](DEMO.md)，协议见 [PROTOCOL.md](PROTOCOL.md)。Linux、真实 TCP/HTTP 和浏览器视觉验收的状态必须以 checkpoint 为准。
+2026-11-30 Linux 验收版。Windows 与 Ubuntu WSL 2 的严格构建、故障恢复、真实 TCP/HTTP 和多用户验收已通过。功能要求见 [REQUIREMENTS.md](REQUIREMENTS.md)，实际证据与浏览器人工复核状态见 [CHECKPOINT.md](CHECKPOINT.md)。现场演示见 [DEMO.md](DEMO.md)，协议见 [PROTOCOL.md](PROTOCOL.md)。
 
 2026 秋季操作系统课程实训项目。使用 C++17 实现客户端／服务端协议、共享四进程池、两级图块调度、工作进程故障恢复及 inode 磁盘镜像，使用 Python 标准库提供网页和自动测试。
 
@@ -148,7 +148,7 @@ TCP 请求以 `AUTH username password` 行开头，服务端检查账号及作�
 
 Windows UCRT MinGW g++ 的 C++17 严格编译及非网络测试已通过，覆盖真实进程终止与重派、最终像素一致性、磁盘空间不足回滚、失败作业回收、镜像重开和权限检查。常驻服务及网页路由已使用真实 C++ 后端验证。
 
-Linux 原生构建、真实 TCP 客户端、Linux 终端 kill 和浏览器现场操作仍需组员在目标环境验收。详细记录和剩余任务见 [CHECKPOINT.md](CHECKPOINT.md)。
+Ubuntu WSL 2 的原生构建、真实 TCP 客户端、Linux 终端 kill、真实 HTTP 多用户上传／下载和重启均已实测通过。浏览器现场操作与视觉布局仍需人工复核。详细记录见 [CHECKPOINT.md](CHECKPOINT.md)。
 
 v1/v2 普通目录历史尚无导入工具，升级请使用新的 v3 数据目录。服务器异常退出后的未完成作业续算、掉电恢复、LRU 缓存和整盘备份作为后续拓展。
 

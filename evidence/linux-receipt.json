@@ -1,0 +1,14 @@
+{
+  "zip_sha256": "ba40f9aee199a08076471ee2c49ec0a658cad277dc25752a5d0e57094d6b51f7",
+  "workspace": "/tmp/os-course-wsl-LtclzD0a/os-course-project",
+  "result": "passed",
+  "checks": [
+    "strict Linux build",
+    "full base suite",
+    "real TCP clients",
+    "real HTTP clients",
+    "external Linux kill",
+    "serial pixels",
+    "restart"
+  ]
+}
