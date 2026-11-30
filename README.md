@@ -1,166 +1,176 @@
 # 并行图像处理与故障恢复系统
 
-2026-11-30 Linux 验收版。Windows 与 Ubuntu WSL 2 的严格构建、故障恢复、真实 TCP/HTTP 和多用户验收已通过。功能要求见 [REQUIREMENTS.md](REQUIREMENTS.md)，实际证据与浏览器人工复核状态见 [CHECKPOINT.md](CHECKPOINT.md)。现场演示见 [DEMO.md](DEMO.md)，协议见 [PROTOCOL.md](PROTOCOL.md)。
+2026 秋季操作系统实训。C++17 实现服务端、共享四工作进程池、两级优先队列、进程退出恢复和自建 inode 磁盘镜像；Python 标准库提供网页与测试，浏览器展示真实图块、队列、PID 和执行记录。
 
-2026 秋季操作系统课程实训项目。使用 C++17 实现客户端／服务端协议、共享四进程池、两级图块调度、工作进程故障恢复及 inode 磁盘镜像，使用 Python 标准库提供网页和自动测试。
+**组员接手顺序：拉取源码 → 跑通 Linux 测试 → 打开网页走一遍演示 → 认领模块和分支 → 提交实际修改／复测记录与英文说明。** `main` 是统一基线，模块分支通过 Pull Request 合并。
 
-## 快速开始
+## 当前进度：已经做到哪里
 
-**使用压缩包时，直接进入解压后的 `os-course-project` 目录，从构建命令开始。无需再次 clone。** 本发布候选版还没有推送到共享 main；以下 clone 命令只适用于仓库已经更新到本版后。
+| 项目 | 状态 |
+|---|---|
+| 四个真实常驻 worker，多作业共享进程池 | 已实现、已测试 |
+| 普通／高优先级，图块级非抢占，同级 FIFO | 已实现、已测试 |
+| 管理员终止、Linux `kill -9`、回收／补进程／重派、唯一提交 | 已实现，真实 Linux TCP 测试通过 |
+| 灰度／反色、边缘图块、最终拼图与逐像素校验 | 已实现、已测试 |
+| 固定容量 inode 镜像、目录／读写／删除／回收、磁盘满清理、正常重开 | 已实现、已测试 |
+| 服务端账号、角色和作业归属检查 | 已实现、已测试 |
+| 网页登录、异步上传、真实像素画布、队列、时间线、下载 | 已实现，真实 HTTP 接口测试通过 |
+| 浏览器人工演示、截图与现场操作复核 | 组内继续复核，按下方清单留证 |
+| 英文报告、英文 PPT、成员贡献、答辩讲解 | 需要四人分别补齐并汇总 |
 
-先安装 Git、Python 3.9+ 和支持 C++17 的 g++，再克隆仓库。
+2026-11-30 已在 Windows 严格构建并从压缩包重新解压复跑；Ubuntu WSL 2 使用 g++ 13.3.0／Python 3.12.3 完成 `python3 build.py --test --tcp`，包括真实 TCP/HTTP、多用户、外部 kill、像素与重启验证。最后一次复查修正了两处轻微前端预览队列清理，并通过 JS 检查。详细证据与验证边界见 [CHECKPOINT.md](CHECKPOINT.md) 和 [evidence/linux-summary.md](evidence/linux-summary.md)。
+
+每位组员的工作是理解负责模块、独立复现测试、完成必要修正、整理英文说明与答辩材料。选做扩展另行决定，当前基础要求不依赖 LRU、整盘备份或服务器崩溃后续算。
+
+## 1. 环境和第一次运行
+
+课程验收统一使用 **Linux／Ubuntu WSL 2**。要求 Python 3.9+、支持 C++17 的 g++ 和 Git；程序无 pip 依赖，不要求 Make/Ninja。Node.js 可选，仅用于额外 JS 模块检查。
+
+Ubuntu 缺少环境时安装：
 
 ```bash
+sudo apt update
+sudo apt install -y build-essential python3 git
+```
+
+在 Ubuntu 的持久目录克隆仓库：
+
+```bash
+cd ~
 git clone https://github.com/halouworld226/os-course-project.git
 cd os-course-project
+python3 build.py --test --tcp
 ```
 
-### Linux
+已有克隆目录时，先保存自己的改动，再在 main 执行 `git pull --ff-only`。源码和演示数据应放在持久目录，方便下一次启动和重开结果。
+
+构建测试包含慢作业与真实磁盘满检查，运行数分钟属于正常现象。Linux 会跳过 Windows 专用句柄检查；未装 Node 时明确跳过两个可选 JS 检查。查看最终结果，不要只看编译是否成功。
+
+也可用 GitHub 的 **Code → Download ZIP** 下载当前源码；解压后从项目根目录执行构建。ZIP 不包含 Git 历史，团队开发使用 clone。
+
+## 2. 打开网页：推荐的 Linux TCP 演示
+
+在两个 Ubuntu 终端分别进入同一个仓库目录。
+
+**终端 A：启动 C++ TCP 服务。** 1000 ms 是可关闭的演示延时，让图块和故障过程容易观察。
 
 ```bash
-python3 build.py --test --tcp
-python3 web.py --server ./build/os_server --data demo-data-release
+cd ~/os-course-project
+OS_DEMO_DELAY_MS=1000 ./build/os_server 8080 "$HOME/.local/share/os-course-project/data"
 ```
 
-### Windows PowerShell
+**终端 B：启动网页。**
 
-使用 UCRT MinGW g++，确保 `g++` 和 `python` 在 PATH 中。
-
-```powershell
-python build.py --test
-python web.py --server build/os_server.exe --data demo-data-release
+```bash
+cd ~/os-course-project
+python3 web.py --port 8080 --data "$HOME/.local/share/os-course-project/web" --web-port 8000
 ```
 
-打开浏览器访问 `http://127.0.0.1:8000`。默认网页通过常驻管道与同一个 C++ 服务通信，作业会异步入队，页面轮询服务端真实状态。
+打开 [http://127.0.0.1:8000](http://127.0.0.1:8000)。WSL 用户在 Windows 浏览器打开该地址。两个终端保持运行；结束演示时先等所有作业完成，再分别 Ctrl+C。下次使用相同数据目录启动，可读取已完成作业。
 
-| 演示账号 | 密码 | 权限 |
+| 账号 | 密码 | 权限 |
 |---|---|---|
-| `alice` | `demo123` | 提交、查看和下载自己的作业 |
-| `bob` | `demo123` | 提交、查看和下载自己的作业 |
-| `admin` | `demo123` | 查看全局队列、图块历史和忙进程，终止工作进程 |
+| `alice` | `demo123` | 提交、查看、下载自己的作业 |
+| `bob` | `demo123` | 同上，用于第二客户端和隔离测试 |
+| `admin` | `demo123` | 查看全部作业、真实队列与 PID、终止忙 worker |
 
-这些预置账号用于本地课程演示。
+演示账号用于本机课程实验。服务监听本机回环；多个客户端可在同一台电脑运行。用不同浏览器配置／隐私会话区分账号，同一浏览器配置中的普通标签页共享登录 Cookie。
 
-## 输入与演示
+数据目录首次自动创建 128 MiB `disk.img`。一个镜像同时由一个 C++ 服务拥有；正常重开使用原目录。v1/v2 普通目录历史无自动导入，首次用本版时选新目录。
 
-输入为 P6 PPM，最大通道值 255，宽高各为 1–2048 像素。支持灰度和反色，图像按 64×64 图块划分，边缘使用实际尺寸。
+### 单终端快速查看界面
 
-生成一张可上传的样图，在网页中选择该文件。
-
-```bash
-python3 client.py sample sample.ppm
-```
-
-Windows 使用 `python`。演示时依次执行以下操作。
-
-1. 用两个浏览器会话分别登录 alice 和 bob，提交普通和高优先级作业。
-2. 登录 admin，观察高／普通就绪队列、工作进程 PID、图块画布及尝试记录。
-3. 终止一个忙 worker，观察退出、重新入队、再次派发及完成事件。
-4. 下载最终图，与串行参考结果比较，正常重启后再次下载已完成作业。
-
-处理很快时，可在启动服务前设置每图块演示延迟。Linux 示例：
+开发时也可使用同一个常驻 C++ 后端的管道模式：
 
 ```bash
-OS_DEMO_DELAY_MS=300 python3 web.py --server ./build/os_server --data demo-data-v3
+python3 web.py --server ./build/os_server --data "$HOME/.local/share/os-course-project/local-demo"
 ```
 
-PowerShell 示例：
+它同样有真实进程、队列和图像结果。课程网络验收运行上面的 TCP 模式和 `--tcp` 测试。Windows 原生开发可用 UCRT MinGW g++，执行 `python build.py --test`，再运行 `python web.py --server build/os_server.exe --data demo-data`；正式演示仍在 Linux 完成。
 
-```powershell
-$env:OS_DEMO_DELAY_MS='300'
-python web.py --server build/os_server.exe --data demo-data-v3
-```
+## 3. 人工测试与截图清单
 
-延迟范围为 0–2000 毫秒，默认 0。性能测试使用默认值，并记录环境与参数。PowerShell 演示结束后运行 `Remove-Item Env:OS_DEMO_DELAY_MS`。
+输入为 **P6 PPM**，最大通道值 255，宽高各 1–2048；支持灰度和反色。每块 64×64，边缘按实际尺寸处理。
 
-## 独立 TCP 模式
+| 样例 | 尺寸／图块数 | 用途 |
+|---|---|---|
+| `samples/normal.ppm` | 512×512，64 块 | 普通任务、观察进度和终止 |
+| `samples/high.ppm` | 130×67，6 块 | 高优先级插入、非整除边缘 |
+| `samples/edge.ppm` | 65×65，4 块 | 小边缘图块 |
 
-Linux 的终端 A 启动 C++ 服务，终端 B 启动网页桥接。
+样例可用 `python3 tools/make_samples.py` 重建。按以下顺序验证并截图：
+
+1. **正常处理**：alice 上传 normal.ppm，灰度、普通优先级。观察等待／运行／完成状态、四个 PID 和时间线；完成计数 64/64，下载结果为 .ppm。
+2. **高优先级**：先准备好独立登录的 alice、bob、admin 会话。普通任务仍在排队时，bob 提交 high.ppm，反色、高优先级。截图队列和时间线，解释下一个空闲 worker 为什么领取高优先级图块。已运行图块正常完成。
+3. **管理员终止**：新建一个较大的普通任务，admin 点击一个当前忙 PID 的终止按钮。记录 worker_exit → tile_requeued → 新 attempt 派发 → tile_committed，最终图像完整且计数不重复。
+4. **外部终止**：另一次任务中，从 admin 页面读取当前忙 PID，在第三个 Linux 终端执行 `kill -9 PID`，观察同样的恢复过程。PID 必须取自本次服务的忙进程列表。
+5. **权限与重启**：bob 的作业列表不出现 alice 的作业；admin 能查看。任务完成后停服务并用相同目录重开，再登录和下载原结果。
+
+画布：灰色等待、黄色运行、完成块显示真实处理像素，红框表示发生重试。点击图块检查每次尝试的 PID、派发／结束时间和结果。测试性能时把终端 A 的延时设为 0，并记录环境与参数。
+
+更完整步骤见 [DEMO.md](DEMO.md)。网页截图是现场证据；自动 HTTP 通过不等于已经人工确认页面布局。
+
+## 4. 四人分工与接力产出
+
+以下为模块认领建议，具体负责人在组内确认，记录真实贡献。
+
+| 角色／分支 | 主要文件 | 接力工作与产出 |
+|---|---|---|
+| 调度／`feature/scheduler` | `src/job_scheduler.*`、`src/worker.*` | 理解优先级和 IPC；复跑故障、FIFO、唯一提交；整理恢复事件及英文流程说明 |
+| 存储／`feature/storage` | `src/inode_fs.*`、`src/storage.*` | 理解磁盘布局与完成标记；复跑磁盘满／回收／重开；制作布局图、数据一致性说明 |
+| 网页／`feature/ui` | `web.py`、`static/` | 完成浏览器人工清单和截图；必要的交互修正；准备现场演示脚本 |
+| 集成／`feature/integration` | `src/server.cpp`、`src/net.*`、`client.py`、构建与文档 | Linux/TCP/权限总验收；审查 PR 和接口改动；汇总英文报告、PPT、已知限制 |
+
+全组都需要能讲清：一个图块怎样从队列到 worker、worker 退出后怎样重派、为什么只计数一次、结果如何持久化。每人保留实际测试命令／结果和负责章节，报告与 PPT 使用英文。
+
+## 5. 分支与 Pull Request
+
+先接受仓库协作邀请。各自从最新 main 创建模块分支；这些是约定的分支名，由组员首次使用时创建。以调度模块为例：
 
 ```bash
-./build/os_server 8080 demo-data-release
+git switch main
+git pull --ff-only
+git switch -c feature/scheduler
 ```
+
+已有自己的分支时，使用 `git switch feature/scheduler`。工作前运行 `git status`，保存本人的改动，再 `git fetch origin`、`git merge origin/main` 同步基线。
+
+完成一项实际改动并通过对应测试后：
 
 ```bash
-python3 web.py --port 8080 --data web-data-release
+git status
+git add src/job_scheduler.cpp tests/shared_scheduler_check.cpp
+git commit -m "Fix priority dispatch after worker recovery"
+git push -u origin feature/scheduler
 ```
 
-Windows 将可执行文件改为 `build/os_server.exe`，Python 命令改为 `python`。服务及网页均监听本机回环地址。
+上面的 add 文件和提交信息是示例，替换为本次实际改动。随后在 GitHub 创建 PR：**base 为 main，compare 为自己的 feature 分支**。说明问题、最终行为、实际测试和剩余限制；由另一名组员检查后合并。改接口时同时通知相关模块，冲突先和对应负责人核对。
 
-命令行也支持同步提交，命令输出作业号。后续用该值替换 `JOB_ID`。
+构建产物、镜像、缓存、账号本地会话和演示数据已由 `.gitignore` 排除。提交前检查文件列表；`evidence/` 只放与最终版本对应的真实验收材料。详细操作见 [COLLABORATION.md](COLLABORATION.md)。
 
-```bash
-python3 client.py --user alice submit sample.ppm --operation invert --priority high --fault-once
-python3 client.py --user alice status JOB_ID
-python3 client.py --user alice download JOB_ID inverted.ppm
+## 6. 组员使用 Codex 时的接手提示
+
+在仓库克隆目录打开 Codex，可以按模块使用下面的提示：
+
+```text
+请接手本操作系统课程项目的【模块】。先读 README.md、CHECKPOINT.md、REQUIREMENTS.md 和本模块源码，检查 git status 并保留已有未提交改动。在 feature/【模块】分支工作。
+现有基础功能已经实现并做过 Linux 验收；先复现负责模块的测试，再根据具体失败或人工测试问题做必要修正。同步修改相关测试和文档，使用真实服务/进程/结果验证。
+完成后列出改动、实际运行的测试、未验证事项和报告可用的材料，供队友审查 PR。完整界面截图和成员贡献以实际操作为准。
 ```
 
-`--fault-once` 实际终止一个本服务的 worker，以便验证图块重派。
+## 7. 文档与测试入口
 
-## 构建与测试
-
-`build.py` 直接调用编译器，无需 Make 或 Ninja。默认构建到 `build/`，可用 `--compiler clang++` 选择编译器。
-
-```bash
-python3 build.py --test
-```
-
-此命令验证图像处理、协议边界、共享调度池、故障恢复、文件系统、权限、常驻服务及网页路由。需要本机允许 TCP 连接时，再运行：
-
-```bash
-python3 build.py --test --tcp
-```
-
-该命令会真正建立 TCP 和 HTTP 连接，失败时不会用管道测试代替。首次进行课程验收应使用该命令；只有本机网络策略阻止套接字时才使用不带 `--tcp` 的命令定位其他模块。`.github/workflows/acceptance.yml` 提供 Linux 验收流程，推送到 GitHub 后可在 Actions 查看实际运行结果。
-
-更完整的普通／高优先级样例在 `samples/`，可用 `python3 tools/make_samples.py` 重新生成。测试入口和演示步骤见 [DEMO.md](DEMO.md)。
-
-项目也提供 CMake 工程，需要本机已有 Make、Ninja 或 Visual Studio 生成器。
-
-```bash
-cmake -S . -B build
-cmake --build build --parallel
-cd build
-ctest --output-on-failure -V
-```
-
-## 实现与源码
-
-四个常驻工作进程共享普通／高优先级队列。调度以图块为单位，优先领取高优先级任务，同级 FIFO，正在执行的图块继续完成。工作进程退出后，调度器回收进程、补充 worker，并按原优先级重派未成功提交的图块，每块最多尝试三次。完成计数和最终图只纳入一次有效结果。
-
-自建文件系统默认使用 128 MiB 的 `DATA_DIR/disk.img`，包含超级块、inode 表、空闲块位图和数据区，支持多级目录、文件读写删除、块分配及回收。原图、作业描述、所有者、已提交图块和最终图均写入镜像，完成标记最后提交。失败作业会回收已分配空间。
-
-| 路径 | 内容 |
+| 文档／命令 | 用途 |
 |---|---|
-| `src/server.cpp`、`src/net.*` | C++ 请求服务、认证、归属权限及 TCP |
-| `src/job_scheduler.*`、`src/worker.*` | 共享调度池、进程通信与恢复 |
-| `src/inode_fs.*`、`src/storage.*` | inode 镜像、持久化和空间回收 |
-| `src/image.*` | 图像格式、切块、拼图、灰度及反色 |
-| `web.py`、`static/` | 登录、画布、队列、时间线和管理入口 |
-| `client.py` | 命令行客户端及本地管道会话 |
-| `tests/` | 模块测试、集成测试和独立串行参考 |
+| [CHECKPOINT.md](CHECKPOINT.md) | 当前实现、实际证据和剩余人工验收 |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | 必做要求与验收映射 |
+| [DESIGN.md](DESIGN.md) | 英文架构、数据结构、锁和故障流程 |
+| [STORAGE.md](STORAGE.md) | inode 格式、布局、事务与回收 |
+| [PROTOCOL.md](PROTOCOL.md) | AUTH、ENQUEUE、STATUS、LIST、TILE、KILL 等协议 |
+| [WEB.md](WEB.md)、[DEMO.md](DEMO.md) | 网页与现场演示 |
+| `python3 build.py --test --tcp` | 完整 Linux 构建和真实网络验收 |
+| `python3 tests/acceptance.py build/os_server --tcp --evidence evidence/my-linux-tcp.json` | 真实进程终止／重派／像素与重启，并导出事件 |
+| `python3 tests/http_network_check.py build/os_server` | 真实 HTTP → TCP 后端的多用户流程 |
+| `.github/workflows/acceptance.yml` | 推送／PR 的 Linux CI，结果以 Actions 实际记录为准 |
 
-TCP 请求以 `AUTH username password` 行开头，服务端检查账号及作业所有权。主要指令为 `SUBMIT`、`ENQUEUE`、`STATUS`、`GET`、`TILE`，管理员使用 `ACTIVE`、`QUEUES` 和 `KILL`。标准输入输出开发入口允许省略 AUTH，此时视为本机管理员。
-
-每帧使用 4 字节大端长度后接字节，单帧限 16 MiB。服务最多同时接受 8 个请求连接和 8 个在途作业。详细存储布局见 [STORAGE.md](STORAGE.md)，网页及演示说明见 [WEB.md](WEB.md)。
-
-## 当前验证范围
-
-Windows UCRT MinGW g++ 的 C++17 严格编译及非网络测试已通过，覆盖真实进程终止与重派、最终像素一致性、磁盘空间不足回滚、失败作业回收、镜像重开和权限检查。常驻服务及网页路由已使用真实 C++ 后端验证。
-
-Ubuntu WSL 2 的原生构建、真实 TCP 客户端、Linux 终端 kill、真实 HTTP 多用户上传／下载和重启均已实测通过。浏览器现场操作与视觉布局仍需人工复核。详细记录见 [CHECKPOINT.md](CHECKPOINT.md)。
-
-v1/v2 普通目录历史尚无导入工具，升级请使用新的 v3 数据目录。服务器异常退出后的未完成作业续算、掉电恢复、LRU 缓存和整盘备份作为后续拓展。
-
-## 四人协作
-
-`main` 用作共同基线。成员在各自分支修改代码，提交 Pull Request，经队友检查和对应测试后合并。
-
-| 分支 | 负责范围 |
-|---|---|
-| `feature/scheduler` | 调度、进程和故障恢复 |
-| `feature/storage` | 文件系统和持久化 |
-| `feature/ui` | 网页展示和演示流程 |
-| `feature/integration` | Linux、TCP、集成测试及合并 |
-
-完整操作示例见 [COLLABORATION.md](COLLABORATION.md)。构建产物、磁盘镜像、运行数据和环境文件由 `.gitignore` 排除。
+当前边界：固定本机演示账号，16 MiB 帧／文件上限，最多八个在途作业／TCP 请求，每图块最多三次尝试。保证正常重开与逻辑磁盘满清理；服务器异常退出后续算、硬件／掉电恢复、LRU、整盘备份属于尚未承诺的扩展。准确的结果和限制以 checkpoint 为准。

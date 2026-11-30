@@ -60,4 +60,4 @@ Linux 套接字已采用原子 close-on-exec，Linux 网络及替换进程路径
 
 解压后读 README.md 和 DEMO.md。Python 3.9+、C++17 g++ 即可构建，不需要 Make/Ninja。samples/ 内有样例，可用 tools/make_samples.py 重建。使用新数据目录，镜像自动初始化；旧普通目录历史无导入工具。
 
-本版保存在本地 release/2026-11-30 分支，未改共享 main。最终 ZIP 排除 Git、构建产物、镜像、缓存及旧 ZIP，文件由 SHA256SUMS.txt 校验。
+源码版本以本仓库实际提交为准，团队从最新 main 创建模块分支，具体流程见 README.md 和 COLLABORATION.md。交付 ZIP 是不含 Git 历史的源码快照，排除构建产物、镜像、缓存及旧 ZIP；单独打包的交付文件由 SHA256SUMS.txt 校验。GitHub 的 Code → Download ZIP 提供所选分支的当前源码。
