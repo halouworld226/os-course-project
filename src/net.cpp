@@ -69,7 +69,11 @@ TcpListener::TcpListener(unsigned requested_port) {
     WSADATA data{};
     if (WSAStartup(MAKEWORD(2, 2), &data) != 0) throw std::runtime_error("Winsock startup failed");
 #endif
+#ifdef __linux__
+    const auto socket_handle = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, IPPROTO_TCP);
+#else
     const auto socket_handle = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+#endif
     if (socket_handle != bad_socket) {
         sockaddr_in address{};
         address.sin_family = AF_INET;
@@ -100,7 +104,13 @@ TcpListener::~TcpListener() {
 
 TcpStream TcpListener::accept_client() const {
     Socket client;
-    do { client = accept(static_cast<Socket>(handle_), nullptr, nullptr); }
+    do {
+#ifdef __linux__
+        client = accept4(static_cast<Socket>(handle_), nullptr, nullptr, SOCK_CLOEXEC);
+#else
+        client = accept(static_cast<Socket>(handle_), nullptr, nullptr);
+#endif
+    }
     while (client == bad_socket && interrupted());
     if (client == bad_socket) throw std::runtime_error("cannot accept client");
     if (!prevent_inheritance(client)) {
@@ -195,4 +205,15 @@ void RequestStream::write_line(const std::string& line) {
 
 void RequestStream::write_payload(const Bytes& data) {
     write_frame([this](auto* bytes, auto size) { return write(bytes, size); }, data);
+}
+
+bool reject_overloaded(RequestStream& client) noexcept {
+    try {
+        const std::string message = "server is busy; retry shortly";
+        client.write_line("ERR\n");
+        client.write_payload(Bytes(message.begin(), message.end()));
+        return true;
+    } catch (...) {
+        return false;
+    }
 }

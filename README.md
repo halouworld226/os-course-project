@@ -1,8 +1,12 @@
 # 并行图像处理与故障恢复系统
 
+2026-11-30 发布候选版。功能要求和验收对应见 [REQUIREMENTS.md](REQUIREMENTS.md)，实际验证结果见 [CHECKPOINT.md](CHECKPOINT.md)。完整现场演示见 [DEMO.md](DEMO.md)，协议见 [PROTOCOL.md](PROTOCOL.md)。Linux、真实 TCP/HTTP 和浏览器视觉验收的状态必须以 checkpoint 为准。
+
 2026 秋季操作系统课程实训项目。使用 C++17 实现客户端／服务端协议、共享四进程池、两级图块调度、工作进程故障恢复及 inode 磁盘镜像，使用 Python 标准库提供网页和自动测试。
 
 ## 快速开始
+
+**使用压缩包时，直接进入解压后的 `os-course-project` 目录，从构建命令开始。无需再次 clone。** 本发布候选版还没有推送到共享 main；以下 clone 命令只适用于仓库已经更新到本版后。
 
 先安装 Git、Python 3.9+ 和支持 C++17 的 g++，再克隆仓库。
 
@@ -14,8 +18,8 @@ cd os-course-project
 ### Linux
 
 ```bash
-python3 build.py --test
-python3 web.py --server ./build/os_server --data demo-data-v3
+python3 build.py --test --tcp
+python3 web.py --server ./build/os_server --data demo-data-release
 ```
 
 ### Windows PowerShell
@@ -24,7 +28,7 @@ python3 web.py --server ./build/os_server --data demo-data-v3
 
 ```powershell
 python build.py --test
-python web.py --server build/os_server.exe --data demo-data-v3
+python web.py --server build/os_server.exe --data demo-data-release
 ```
 
 打开浏览器访问 `http://127.0.0.1:8000`。默认网页通过常驻管道与同一个 C++ 服务通信，作业会异步入队，页面轮询服务端真实状态。
@@ -74,11 +78,11 @@ python web.py --server build/os_server.exe --data demo-data-v3
 Linux 的终端 A 启动 C++ 服务，终端 B 启动网页桥接。
 
 ```bash
-./build/os_server 8080 demo-data-v3
+./build/os_server 8080 demo-data-release
 ```
 
 ```bash
-python3 web.py --port 8080 --data web-data-v3
+python3 web.py --port 8080 --data web-data-release
 ```
 
 Windows 将可执行文件改为 `build/os_server.exe`，Python 命令改为 `python`。服务及网页均监听本机回环地址。
@@ -106,6 +110,10 @@ python3 build.py --test
 ```bash
 python3 build.py --test --tcp
 ```
+
+该命令会真正建立 TCP 和 HTTP 连接，失败时不会用管道测试代替。首次进行课程验收应使用该命令；只有本机网络策略阻止套接字时才使用不带 `--tcp` 的命令定位其他模块。`.github/workflows/acceptance.yml` 提供 Linux 验收流程，推送到 GitHub 后可在 Actions 查看实际运行结果。
+
+更完整的普通／高优先级样例在 `samples/`，可用 `python3 tools/make_samples.py` 重新生成。测试入口和演示步骤见 [DEMO.md](DEMO.md)。
 
 项目也提供 CMake 工程，需要本机已有 Make、Ninja 或 Visual Studio 生成器。
 

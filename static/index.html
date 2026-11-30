@@ -37,7 +37,7 @@
           <section id="queues-panel" class="panel" hidden><div class="section-title"><h2>就绪队列与工作进程</h2><span class="muted small">按服务端队列顺序显示</span></div><div class="queues"><div><h3>高优先级 <span id="high-count"></span></h3><ol id="high-queue"></ol></div><div><h3>普通优先级 <span id="normal-count"></span></h3><ol id="normal-queue"></ol></div></div><div id="global-workers"></div></section>
           <section class="panel result-panel"><div class="section-title"><div><h2 id="result-title">选择一个作业</h2><p id="job-details" class="muted small">完成后可以查看图像与图块记录。</p></div><a id="download" class="button secondary" hidden>下载结果</a></div>
             <p id="processing" class="notice" hidden>服务端正在处理。TCP 模式会更新图块事件，完成后可查看整图与下载结果。</p>
-            <div id="preview-wrap" hidden><div class="image-stage"><img id="preview" alt="处理后的完整图像" hidden><canvas id="grid" aria-label="点击图块查看执行记录"></canvas></div><p class="small muted">点击图块查看尝试。处理中仅显示已成功提交图块的真实像素。</p></div>
+            <div id="preview-wrap" hidden><div class="image-stage"><img id="preview" alt="处理后的完整图像" hidden><canvas id="grid" aria-label="点击图块查看执行记录"></canvas></div><div class="tile-legend">灰：等待 · 黄：运行 · 实际像素：已完成 · 红框：发生重试</div><p class="small muted">点击图块查看尝试。处理中仅显示已成功提交图块的真实像素。</p></div>
             <div id="empty" class="empty">上传图片，或从左侧选择已完成的作业。</div>
           </section>
           <section class="panel"><div class="section-title"><h2>工作进程时间线</h2><span class="muted small">由派发和提交时间绘制</span></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
@@ -47,6 +47,8 @@
     </div>
     <p id="message" role="status" class="message" hidden></p>
   </main>
+  <script src="/tile-state.js"></script>
+  <script src="/tile-loader.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

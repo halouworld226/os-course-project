@@ -74,7 +74,11 @@ class WebApp:
         self.lock = threading.RLock()
         self.backend_lock = threading.Lock()
         self.serialize_backend = serialize_backend
-        self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="image-submit")
+        # Every admitted job must reach the scheduler, including a high-priority
+        # arrival while other submissions are being polled. Admission is capped
+        # at eight below, so polling threads cannot hide accepted jobs in a
+        # second, priority-blind queue.
+        self.executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="image-submit")
         self.sessions = {}
         self.manifest = Path(data_directory).resolve() / "web-jobs.json"
         self.manifest.parent.mkdir(parents=True, exist_ok=True)
@@ -93,8 +97,56 @@ class WebApp:
 
     def send(self, command, payload=None, username="admin"):
         authenticated_command = f"AUTH {username} {PASSWORD}\n{command}"
-        with self.backend_lock if self.serialize_backend else nullcontext():
-            return self.backend(authenticated_command, payload)
+        # Read-only requests may be retried after a transient busy response or
+        # transport error. Never repeat ENQUEUE/SUBMIT/KILL after an ambiguous
+        # disconnect: those requests have side effects.
+        idempotent = command.split(" ", 1)[0] in {"STATUS", "LIST", "GET", "TILE", "ACTIVE", "QUEUES"}
+        for attempt in range(3):
+            try:
+                with self.backend_lock if self.serialize_backend else nullcontext():
+                    return self.backend(authenticated_command, payload)
+            except (OSError, ValueError) as error:
+                transient = isinstance(error, OSError) or str(error).startswith("server is busy;")
+                if not idempotent or not transient or attempt == 2:
+                    raise
+                time.sleep(.1 * (attempt + 1))
+
+    def bind_job(self, ticket, job_id):
+        with self.lock:
+            self.jobs[ticket].update(job_id=job_id, state="queued")
+            # LIST can discover a fast completed job before ENQUEUE returns to
+            # this thread. Keep the original ticket returned to the HTTP user.
+            self.jobs.pop("cpp-" + job_id, None)
+            self.save()
+
+    def sync_completed(self, username):
+        """The inode image is the source of truth, including CLI-created jobs."""
+        if self.serialize_backend:
+            return
+        listing = json.loads(self.send("LIST", username=username))["jobs"]
+        changed = False
+        for entry in listing:
+            job_id = entry["job_id"]
+            with self.lock:
+                existing = next((job for job in self.jobs.values() if job.get("job_id") == job_id), None)
+                synthetic = "cpp-" + job_id
+                if existing and existing["ticket"] != synthetic and synthetic in self.jobs:
+                    self.jobs.pop(synthetic)
+                    changed = True
+                if existing and existing["state"] == "complete":
+                    continue
+            status = json.loads(self.send(f"STATUS {job_id}", username=username))
+            with self.lock:
+                existing = next((job for job in self.jobs.values() if job.get("job_id") == job_id), None)
+                ticket = existing["ticket"] if existing else "cpp-" + job_id
+                self.jobs[ticket] = {"ticket": ticket, "job_id": job_id, "owner": entry["owner"],
+                                     "operation": status["operation"], "priority": status["priority"],
+                                     "state": "complete", "status": status,
+                                     "fault_requested": existing.get("fault_requested", False) if existing else False}
+                changed = True
+        if changed:
+            with self.lock:
+                self.save()
 
     def complete(self, ticket, operation, image, fault, priority):
         try:
@@ -103,6 +155,7 @@ class WebApp:
             verb = "SUBMIT" if self.serialize_backend else "ENQUEUE"
             command = f"{verb} {operation.upper()}" + (" HIGH" if priority == "high" else "") + (" FAULT" if fault else "")
             job_id = self.send(command, image, username).decode("ascii")
+            self.bind_job(ticket, job_id)
             while True:
                 status = json.loads(self.send(f"STATUS {job_id}", username=username))
                 with self.lock:
@@ -136,9 +189,11 @@ class WebApp:
     def dispatch(self, method, target, headers, body):
         path = urlsplit(target).path
         query = parse_qs(urlsplit(target).query)
-        if method == "GET" and path in ("/", "/app.js", "/style.css"):
+        if method == "GET" and path in ("/", "/app.js", "/tile-state.js", "/tile-loader.js", "/style.css"):
             filename, mime = {"/": ("index.html", "text/html; charset=utf-8"),
                               "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+                              "/tile-state.js": ("tile-state.js", "text/javascript; charset=utf-8"),
+                              "/tile-loader.js": ("tile-loader.js", "text/javascript; charset=utf-8"),
                               "/style.css": ("style.css", "text/css; charset=utf-8")}[path]
             return self.response(200, (STATIC / filename).read_bytes(), mime)
         if method == "POST" and path == "/api/login":
@@ -209,6 +264,10 @@ class WebApp:
             self.executor.submit(self.complete, ticket, operation, body, fault, priority)
             return self.response(202, {"ticket": ticket})
         if method == "GET" and path == "/api/jobs":
+            try:
+                self.sync_completed(username)
+            except (OSError, ValueError) as error:
+                return self.response(502, {"error": str(error)})
             with self.lock:
                 jobs = [dict(job) for job in self.jobs.values() if job["owner"] == username or ACCOUNTS[username] == "admin"]
             return self.response(200, {"jobs": jobs})

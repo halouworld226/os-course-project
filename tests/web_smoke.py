@@ -145,6 +145,8 @@ def check_async_routes():
             return b"terminated"
         if command == "ACTIVE":
             return b'{"jobs":[]}'
+        if command == "LIST":
+            return b'{"jobs":[]}'
         if command == "QUEUES":
             return b'{"high_queue":[],"normal_queue":[],"workers":[]}'
         raise AssertionError(command)

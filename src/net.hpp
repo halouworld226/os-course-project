@@ -33,6 +33,9 @@ private:
     std::uintptr_t handle_;
 };
 
+// A disconnected rejected client must never unwind the main accept loop.
+bool reject_overloaded(RequestStream& client) noexcept;
+
 class StdioStream : public RequestStream {
 public:
     StdioStream();

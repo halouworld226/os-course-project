@@ -79,7 +79,11 @@ def read_reply(response):
 
 
 def request(port, command, payload=None):
-    with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+    with socket.create_connection(("127.0.0.1", port), timeout=30) as sock:
+        # SUBMIT deliberately waits for the whole image. A supported demo can
+        # take minutes; a connection timeout must not act as a job deadline.
+        if command.splitlines()[-1].startswith("SUBMIT "):
+            sock.settimeout(None)
         sock.sendall(request_bytes(command, payload))
         with sock.makefile("rb") as response:
             return read_reply(response)
@@ -87,7 +91,7 @@ def request(port, command, payload=None):
 
 def local_request(executable, directory, command, payload=None):
     response = subprocess.run([str(Path(executable).resolve()), "--stdio", directory],
-                              input=request_bytes(command, payload), capture_output=True, timeout=15)
+                              input=request_bytes(command, payload), capture_output=True)
     if response.returncode != 0:
         raise ValueError(response.stderr.decode(errors="replace").strip() or "local server exited with an error")
     try:

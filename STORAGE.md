@@ -20,10 +20,12 @@ The image file is created automatically on first use. Use a fresh data directory
 
 Each new job records its validated demo-account owner (`alice`, `bob` or `admin`) in `owner.txt` inside the image. `JobStore::owner` returns that persisted owner for server authorization and rejects missing or invalid owner records. Existing C++ callers that omit the owner parameter create an admin-owned job.
 
+`InodeFs::list` enumerates sorted direct children of a directory. `JobStore::completed_jobs` discovers committed jobs directly from `/jobs`, reads persisted ownership and filters ordinary users. The TCP/session `LIST` command exposes that catalog; the web bridge can rebuild completed history from the image without its ordinary-file manifest.
+
 The standalone storage check covers nested directories, multi-block read/write, zero-byte files, overwrite and deletion block reclamation, insufficient-space rollback, path traversal rejection, image exclusivity, concurrent writes, reopening, and the completed-job marker. Build with the project CMake test target or directly with:
 
 ```bash
-g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -Isrc tests/storage_check.cpp src/storage.cpp src/inode_fs.cpp -o storage_check
+g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -Isrc tests/storage_check.cpp src/storage.cpp src/inode_fs.cpp src/image.cpp -o storage_check
 ./storage_check /tmp/os-storage-fresh-check
 ```
 

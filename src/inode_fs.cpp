@@ -439,6 +439,22 @@ void InodeFs::remove_tree(const std::string& path) {
     state.commit(std::move(next));
 }
 
+std::vector<std::string> InodeFs::list(const std::string& path) const {
+    auto& state = *state_;
+    std::lock_guard<std::mutex> lock(state.mutex);
+    const auto index = resolve(state.meta, components(path));
+    if (index == no_block || state.meta.inodes[index].kind != 2) {
+        throw std::runtime_error("directory does not exist");
+    }
+    std::vector<std::string> names;
+    for (unsigned i = 1; i < state.meta.inodes.size(); ++i) {
+        const auto& node = state.meta.inodes[i];
+        if (node.kind && node.parent == index) names.push_back(node.name);
+    }
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
 InodeFs::Statistics InodeFs::statistics() const {
     auto& state = *state_;
     std::lock_guard<std::mutex> lock(state.mutex);

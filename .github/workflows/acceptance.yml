@@ -1,0 +1,27 @@
+name: Linux acceptance
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Strict build and mandatory checks
+        run: python3 build.py --test --tcp
+      - name: Save actual recovery evidence
+        run: python3 tests/acceptance.py build/os_server --tcp --evidence evidence/linux-tcp.json
+      - name: HTTP through the real TCP backend
+        run: python3 tests/http_network_check.py build/os_server
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-acceptance-evidence
+          path: evidence/

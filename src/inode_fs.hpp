@@ -27,6 +27,7 @@ public:
     bool exists(const std::string& path) const;
     void write(const std::string& path, const Bytes& data);
     Bytes read(const std::string& path) const;
+    std::vector<std::string> list(const std::string& path) const;
     void remove(const std::string& path);
     void remove_tree(const std::string& path);
     Statistics statistics() const;

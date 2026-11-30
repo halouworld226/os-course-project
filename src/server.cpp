@@ -8,6 +8,7 @@
 #include <charconv>
 #include <chrono>
 #include <csignal>
+#include <deque>
 #include <iostream>
 #include <algorithm>
 #include <future>
@@ -29,6 +30,7 @@ struct LiveJob {
     unsigned width = 0;
     unsigned height = 0;
     std::string owner;
+    unsigned dropped_events = 0;
 };
 
 std::string snapshot(const std::string& id, const LiveJob& job, bool complete) {
@@ -36,7 +38,8 @@ std::string snapshot(const std::string& id, const LiveJob& job, bool complete) {
     json << "{\"job_id\":\"" << id << "\",\"operation\":\"" << job.operation
          << "\",\"priority\":\"" << job.priority << "\",\"state\":\"" << (complete ? "complete" : job.state)
          << "\",\"width\":" << job.width << ",\"height\":" << job.height
-         << ",\"tile_total\":" << job.total << ",\"tile_complete\":" << job.complete << ",\"events\":[";
+         << ",\"tile_total\":" << job.total << ",\"tile_complete\":" << job.complete
+         << ",\"events_truncated\":" << (job.dropped_events ? "true" : "false") << ",\"events\":[";
     for (std::size_t i = 0; i < job.events.size(); ++i) {
         if (i) json << ',';
         json << job.events[i];
@@ -48,7 +51,9 @@ std::string snapshot(const std::string& id, const LiveJob& job, bool complete) {
 class JobService {
 public:
     JobService(JobStore& store, const std::filesystem::path& executable)
-        : store_(store), scheduler_(std::make_unique<SharedScheduler>(executable, 4)) {}
+        : store_(store), scheduler_(std::make_unique<SharedScheduler>(executable, 4)) {
+        background_.reserve(8);
+    }
 
     ~JobService() {
         for (auto& task : background_) task.wait();
@@ -62,7 +67,7 @@ public:
             return task.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
         }), background_.end());
         if (background_.size() >= 8) throw std::runtime_error("eight jobs already outstanding");
-        const auto image = decode_ppm(source);
+        auto image = decode_ppm(source);
         const auto tiles = partition(image);
         const std::string name = operation == Operation::grayscale ? "grayscale" : "invert";
         const std::string priority = high ? "high" : "normal";
@@ -70,24 +75,33 @@ public:
         description << "{\"operation\":\"" << name << "\",\"priority\":\"" << priority << "\",\"width\":" << image.width
                     << ",\"height\":" << image.height << ",\"tile_total\":" << tiles.size() << '}';
         const auto id = store_.create_job(source, description.str(), owner);
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            jobs_.emplace(id, LiveJob{name, priority, static_cast<unsigned>(tiles.size()), 0, {}, "queued",
-                                      image.width, image.height, owner});
-        }
         try {
-            auto future = scheduler_->submit(id, image, operation, high,
-                [this, id](const Tile& tile, const Bytes& pixels) { store_.save_tile(id, tile.id, pixels); },
-                [this, id](const std::string& event) {
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    auto& job = jobs_.at(id);
-                    job.state = "running";
-                    job.events.push_back(event);
-                    if (event.find("\"event\":\"tile_committed\"") != std::string::npos) ++job.complete;
-                    std::cerr << event << '\n';
-                }, inject_failure);
-            auto task = std::async(std::launch::async, [this, id, result_future = std::move(future)]() mutable {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                jobs_.emplace(id, LiveJob{name, priority, static_cast<unsigned>(tiles.size()), 0, {}, "queued",
+                                          image.width, image.height, owner});
+            }
+            std::promise<void> admitted;
+            auto admission = admitted.get_future();
+            // Start the owner of finalization/cleanup BEFORE work can enter the
+            // scheduler. If thread creation fails, no callback is in flight.
+            auto task = std::async(std::launch::async,
+                [this, id, image = std::move(image), operation, high, inject_failure,
+                 admitted = std::move(admitted)]() mutable {
+                bool queued = false;
                 try {
+                    auto result_future = scheduler_->submit(id, std::move(image), operation, high,
+                        [this, id](const Tile& tile, const Bytes& pixels) { store_.save_tile(id, tile.id, pixels); },
+                        [this, id](const std::string& event) {
+                            std::lock_guard<std::mutex> lock(mutex_);
+                            auto& job = jobs_.at(id);
+                            job.state = "running";
+                            job.events.push_back(event);
+                            if (event.find("\"event\":\"tile_committed\"") != std::string::npos) ++job.complete;
+                            std::cerr << event << '\n';
+                        }, inject_failure);
+                    queued = true;
+                    admitted.set_value();
                     const auto result = result_future.get();
                     std::string status;
                     {
@@ -98,19 +112,23 @@ public:
                     std::lock_guard<std::mutex> lock(mutex_);
                     jobs_.erase(id);
                 } catch (...) {
+                    if (!queued) admitted.set_exception(std::current_exception());
                     try { store_.abort(id); }
                     catch (const std::exception& error) { std::cerr << "abort cleanup: " << error.what() << '\n'; }
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    jobs_.at(id).state = "failed";
+                    record_failure(id);
                     throw;
                 }
             }).share();
             background_.push_back(task);
+            // Preserve submission FIFO even though admission runs in the new
+            // thread. Capacity was reserved, so storing its future cannot grow.
+            admission.get();
             submit_lock.unlock();
             if (wait) task.get();
         } catch (...) {
-            std::lock_guard<std::mutex> lock(mutex_);
-            jobs_.at(id).state = "failed";
+            try { store_.abort(id); }
+            catch (const std::exception& error) { std::cerr << "abort cleanup: " << error.what() << '\n'; }
+            record_failure(id);
             throw;
         }
         return id;
@@ -146,6 +164,7 @@ public:
         std::string json = "{\"jobs\":[";
         bool first = true;
         for (const auto& item : jobs_) {
+            if (item.second.state == "failed") continue;
             if (!first) json += ',';
             first = false;
             json += snapshot(item.first, item.second, false);
@@ -162,10 +181,28 @@ public:
     }
 
 private:
+    void record_failure(const std::string& id) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto found = jobs_.find(id);
+        if (found == jobs_.end() || found->second.state == "failed") return;
+        auto& job = found->second;
+        job.state = "failed";
+        if (job.events.size() > 64) {
+            job.dropped_events = static_cast<unsigned>(job.events.size() - 64);
+            job.events.erase(job.events.begin(), job.events.end() - 64);
+        }
+        failed_.push_back(id);
+        if (failed_.size() > 16) {
+            jobs_.erase(failed_.front());
+            failed_.pop_front();
+        }
+    }
+
     JobStore& store_;
     std::unique_ptr<SharedScheduler> scheduler_;
     std::mutex mutex_;
     std::map<std::string, LiveJob> jobs_;
+    std::deque<std::string> failed_;
     std::mutex submit_mutex_;
     std::vector<std::shared_future<void>> background_;
 };
@@ -210,6 +247,16 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
         } else if (command.rfind("GET ", 0) == 0) {
             service.authorize(command.substr(4), user);
             reply = store.download(command.substr(4));
+        } else if (command == "LIST") {
+            std::string json = "{\"jobs\":[";
+            bool first = true;
+            for (const auto& item : store.completed_jobs(user)) {
+                if (!first) json += ',';
+                first = false;
+                json += "{\"job_id\":\"" + item.first + "\",\"owner\":\"" + item.second + "\"}";
+            }
+            json += "]}";
+            reply.assign(json.begin(), json.end());
         } else if (command == "ACTIVE") {
             if (user != "admin") throw std::runtime_error("administrator required");
             reply = service.active();
@@ -297,9 +344,7 @@ int main(int argc, char** argv) {
                 return request.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
             }), requests.end());
             if (requests.size() >= 8) {
-                client.write_line("ERR\n");
-                const std::string message = "server is busy; retry shortly";
-                client.write_payload(Bytes(message.begin(), message.end()));
+                reject_overloaded(client);
                 continue;
             }
             requests.push_back(std::async(std::launch::async, [connection = std::move(client), &store, &service]() mutable {

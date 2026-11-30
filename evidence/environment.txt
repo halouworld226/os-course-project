@@ -1,0 +1,4 @@
+Windows-10-10.0.26200-SP0
+3.11.5
+g++ (Rev5, Built by MSYS2 project) 16.1.0
+v24.22.3

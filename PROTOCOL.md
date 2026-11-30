@@ -1,0 +1,23 @@
+# Client/server and worker protocol
+
+All payloads are a four-byte unsigned big-endian length followed by exactly that many bytes, limited to 16 MiB. Request/authentication lines are ASCII with LF and at most 127 characters before LF. One request is served per TCP connection; session mode serves consecutive requests on one stdin/stdout pipe. Responses are `OK\n` or `ERR\n`, followed by one payload frame. Errors deliberately keep detailed diagnostics in the server log.
+
+TCP requires `AUTH username password\n` before the command. Preconfigured users are alice, bob and admin, password demo123. A single pipe request may omit AUTH for local developer/admin access; the web bridge always supplies the actual signed-in user. Ordinary users can submit and access their own jobs. Admin can access all jobs and control the shared scheduler.
+
+| Command | Request payload | Successful response |
+|---|---|---|
+| `SUBMIT GRAYSCALE[ HIGH][ FAULT]` / `SUBMIT INVERT...` | P6 PPM | Job ID after persisted completion |
+| `ENQUEUE GRAYSCALE...` / `ENQUEUE INVERT...` | P6 PPM | Job ID after admission; poll STATUS |
+| `STATUS job-id` | None | JSON: state, operation, priority, dimensions, unique completion count, attempt events |
+| `GET job-id` | None | Persisted final P6 PPM, only after completion marker |
+| `TILE job-id tile-id` | None | P6 PPM for a committed tile |
+| `LIST` | None | Committed job IDs and owners, filtered by authenticated user |
+| `ACTIVE` | None | Admin-only currently queued/running jobs |
+| `QUEUES` | None | Admin-only ordered high/normal tile queues and currently busy workers |
+| `KILL pid` | None | Admin-only termination of a busy worker belonging to this server |
+
+Flags may appear in either order, once each. Unknown operations, flags, credentials and malformed IDs are rejected. FAULT intentionally terminates one owned worker so the normal failure path can be demonstrated. It does not simulate a completed tile.
+
+The most recent 16 terminal failed jobs remain queryable during the server run. Each keeps at most its last 64 events, with `events_truncated=true` when earlier events were discarded. ACTIVE excludes terminal failures. Completed job histories remain in the inode image. A synchronous SUBMIT waits for completion and has no artificial image-processing deadline in the provided client; ordinary connection/read operations retain a 30-second timeout.
+
+Workers are subprocesses of the same C++ executable (`--worker`). Parent-to-worker payload is one operation byte plus RGB bytes for a single tile; worker-to-parent payload contains processed RGB bytes. Grayscale is `(299*r + 587*g + 114*b + 500) / 1000` using integer division, and inversion is `255 - channel`. Only full expected-length output is accepted. Pipe EOF/error triggers worker reaping and retry of its original-priority tile. A completion callback persists pixels before emitting the unique commit event.

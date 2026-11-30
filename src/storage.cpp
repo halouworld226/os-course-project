@@ -96,3 +96,18 @@ std::string JobStore::owner(const std::string& job_id) const {
     if (value != "alice" && value != "bob" && value != "admin") throw std::runtime_error("invalid stored job owner");
     return value;
 }
+
+std::vector<std::pair<std::string, std::string>> JobStore::completed_jobs(const std::string& user) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (user != "alice" && user != "bob" && user != "admin") throw std::runtime_error("unknown user");
+    std::vector<std::pair<std::string, std::string>> jobs;
+    for (const auto& id : disk_.list("/jobs")) {
+        const auto path = job_path(id);
+        if (!disk_.exists(path + "/status.json")) continue;
+        const auto bytes = disk_.read(path + "/owner.txt");
+        const std::string owner(bytes.begin(), bytes.end());
+        if (owner != "alice" && owner != "bob" && owner != "admin") throw std::runtime_error("invalid stored job owner");
+        if (user == "admin" || user == owner) jobs.emplace_back(id, owner);
+    }
+    return jobs;
+}

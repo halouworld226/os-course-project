@@ -1,5 +1,7 @@
 # 四人分支协作
 
+本次压缩包不含 Git 元数据，新版修正尚未推送共享 main。应先将压缩包内容复制到克隆仓库的新分支，提交并检查，再合并为团队基线；不要从旧 main 开发后遗漏本版修正。下面的日常分支步骤以 main 已更新为前提。
+
 `main` 保存已验证的公共版本。每位成员从 main 建立自己的分支，完成一项修改后提交 Pull Request，其他成员检查后合并。
 
 | 分支 | 负责范围 |
@@ -12,10 +14,12 @@
 接受仓库邀请后，先 clone 仓库，再进入目录。下面以调度分支为例。
 
 ```bash
-git switch feature/scheduler
-git pull --ff-only
+git fetch origin
+git switch -c feature/scheduler origin/main
 python3 build.py --test
 ```
+
+上面是第一次创建自己的分支。如果分支已经存在，使用 `git switch feature/scheduler`，再运行 `git pull --ff-only`。其他成员将分支名替换为自己负责的模块。
 
 完成修改后，先运行对应测试，再提交明确的文件。可先用 `git status` 检查待提交列表。
 

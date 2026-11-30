@@ -49,9 +49,10 @@ def main():
             ("scheduler_check", ["tests/scheduler_check.cpp", "src/scheduler.cpp", *common]),
             ("shared_scheduler_check", ["tests/shared_scheduler_check.cpp", "src/job_scheduler.cpp", *common]),
             ("worker_handle_check", ["tests/worker_handle_check.cpp", *common]),
+            ("net_reply_check", ["tests/net_reply_check.cpp", "src/net.cpp"]),
             ("storage_check", ["tests/storage_check.cpp", "src/storage.cpp", "src/inode_fs.cpp", "src/image.cpp"]),
         ):
-            executable = build(name, sources)
+            executable = build(name, sources, network=name == "net_reply_check")
             if name == "storage_check":
                 with tempfile.TemporaryDirectory(prefix="os-storage-check-") as directory:
                     run([executable, directory])
@@ -60,8 +61,23 @@ def main():
         run([sys.executable, ROOT / "tests/web_smoke.py", server])
         run([sys.executable, ROOT / "tests/session_check.py", server])
         run([sys.executable, ROOT / "tests/web_smoke.py", server, "--session"])
+        run([sys.executable, ROOT / "tests/web_priority_check.py", server])
+        run([sys.executable, ROOT / "tests/web_reconcile_check.py", server])
+        run([sys.executable, ROOT / "tests/catalog_check.py", server])
+        run([sys.executable, ROOT / "tests/http_check.py", server])
+        run([sys.executable, ROOT / "tests/acceptance.py", server])
+        run([sys.executable, ROOT / "tests/client_wait_check.py", server])
+        run([sys.executable, ROOT / "tests/disk_full_check.py", server])
+        node = shutil.which("node")
+        if node:
+            run([node, ROOT / "tests/tile_state_check.js"])
+            run([node, ROOT / "tests/tile_loader_check.js"])
+        else:
+            print("Node.js unavailable: optional JavaScript state check not run.", flush=True)
         if args.tcp:
             run([sys.executable, ROOT / "tests/smoke.py", server, "--tcp"])
+            run([sys.executable, ROOT / "tests/acceptance.py", server, "--tcp"])
+            run([sys.executable, ROOT / "tests/http_network_check.py", server])
     print("Build and requested checks completed.")
 
 
