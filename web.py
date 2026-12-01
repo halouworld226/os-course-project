@@ -334,6 +334,7 @@ def main():
     parser.add_argument("--data", default="demo-data")
     parser.add_argument("--port", type=int, help="connect to the C++ TCP service on this port")
     parser.add_argument("--web-port", type=int, default=8000)
+    parser.add_argument("--extensions", action="store_true", help="reconcile recovered jobs and expose extension statistics")
     args = parser.parse_args()
     session = None
     if args.port:
@@ -342,7 +343,11 @@ def main():
         from client import LocalSession
         session = LocalSession(args.server, args.data)
         backend = session.request
-    app = WebApp(backend, args.data, serialize_backend=False)
+    app_class = WebApp
+    if args.extensions:
+        from extensions.integration.web_recovery import with_recovery
+        app_class = with_recovery(WebApp)
+    app = app_class(backend, args.data, serialize_backend=False)
     try:
         with ThreadingHTTPServer(("127.0.0.1", args.web_port), handler_for(app)) as server:
             print(f"Open http://127.0.0.1:{server.server_port} — alice / bob / admin, password {PASSWORD}", flush=True)

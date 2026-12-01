@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(os_starter LANGUAGES CXX)
+option(OS_ENABLE_EXTENSIONS "Build cache, policy and recovery extensions" OFF)
 
 find_package(Threads REQUIRED)
 add_executable(os_server src/server.cpp src/net.cpp src/image.cpp src/worker.cpp src/scheduler.cpp src/job_scheduler.cpp src/storage.cpp src/inode_fs.cpp)
@@ -56,4 +57,8 @@ if(BUILD_TESTING)
     add_test(NAME overload_disconnect COMMAND net_reply_check)
     add_test(NAME priority_shared_pool COMMAND shared_scheduler_check)
     add_test(NAME inode_storage COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/storage_runner.py" "$<TARGET_FILE:storage_check>")
+endif()
+
+if(OS_ENABLE_EXTENSIONS)
+    include(extensions/CMakeLists.txt)
 endif()

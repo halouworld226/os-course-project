@@ -1,4 +1,6 @@
 build/
+build-extensions/
+demo-data-extensions*/
 __pycache__/
 *.py[cod]
 *.exe
@@ -11,3 +13,6 @@ web-data*/
 web-jobs.json
 .env
 .venv/
+/.local-deployment/
+/manual-test-output/
+/manual-backups/

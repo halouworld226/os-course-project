@@ -4,6 +4,9 @@
 #include "worker.hpp"
 #include "scheduler.hpp"
 #include "job_scheduler.hpp"
+#ifdef OS_EXTENSIONS
+#include "../extensions/scheduling/policy_queue.hpp"
+#endif
 
 #include <charconv>
 #include <chrono>
@@ -53,6 +56,12 @@ public:
     JobService(JobStore& store, const std::filesystem::path& executable)
         : store_(store), scheduler_(std::make_unique<SharedScheduler>(executable, 4)) {
         background_.reserve(8);
+#ifdef OS_EXTENSIONS
+        for (const auto& job : store_.recovery().scan()) {
+            try { submit(job.operation, job.source, job.high, false, false, job.owner, &job); }
+            catch (const std::exception& error) { std::cerr << "recovery " << job.id << ": " << error.what() << '\n'; }
+        }
+#endif
     }
 
     ~JobService() {
@@ -61,7 +70,11 @@ public:
     }
 
     std::string submit(Operation operation, const Bytes& source, bool high, bool inject_failure, bool wait,
-                       const std::string& owner) {
+                       const std::string& owner
+#ifdef OS_EXTENSIONS
+                       , const os_ext::RecoveredJob* recovered = nullptr
+#endif
+                       ) {
         std::unique_lock<std::mutex> submit_lock(submit_mutex_);
         background_.erase(std::remove_if(background_.begin(), background_.end(), [](auto& task) {
             return task.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
@@ -74,12 +87,27 @@ public:
         std::ostringstream description;
         description << "{\"operation\":\"" << name << "\",\"priority\":\"" << priority << "\",\"width\":" << image.width
                     << ",\"height\":" << image.height << ",\"tile_total\":" << tiles.size() << '}';
-        const auto id = store_.create_job(source, description.str(), owner);
+        const auto id =
+#ifdef OS_EXTENSIONS
+            recovered ? recovered->id :
+#endif
+            store_.create_job(source, description.str(), owner);
         try {
+#ifdef OS_EXTENSIONS
+            if (!recovered) store_.recovery().prepare(id, operation, high, static_cast<unsigned>(tiles.size()));
+#endif
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 jobs_.emplace(id, LiveJob{name, priority, static_cast<unsigned>(tiles.size()), 0, {}, "queued",
                                           image.width, image.height, owner});
+#ifdef OS_EXTENSIONS
+                if (recovered) {
+                    auto& live = jobs_.at(id);
+                    live.events = recovered->resume.events;
+                    live.complete = static_cast<unsigned>(std::count_if(recovered->resume.pixels.begin(),
+                        recovered->resume.pixels.end(), [](const auto& pixels) { return !pixels.empty(); }));
+                }
+#endif
             }
             std::promise<void> admitted;
             auto admission = admitted.get_future();
@@ -87,19 +115,30 @@ public:
             // scheduler. If thread creation fails, no callback is in flight.
             auto task = std::async(std::launch::async,
                 [this, id, image = std::move(image), operation, high, inject_failure,
-                 admitted = std::move(admitted)]() mutable {
+                 admitted = std::move(admitted)
+#ifdef OS_EXTENSIONS
+                 , resuming = recovered != nullptr, resume = recovered ? recovered->resume : os_ext::ResumeState{}
+#endif
+                 ]() mutable {
                 bool queued = false;
                 try {
                     auto result_future = scheduler_->submit(id, std::move(image), operation, high,
                         [this, id](const Tile& tile, const Bytes& pixels) { store_.save_tile(id, tile.id, pixels); },
                         [this, id](const std::string& event) {
+#ifdef OS_EXTENSIONS
+                            store_.recovery().record(id, event);
+#endif
                             std::lock_guard<std::mutex> lock(mutex_);
                             auto& job = jobs_.at(id);
                             job.state = "running";
                             job.events.push_back(event);
                             if (event.find("\"event\":\"tile_committed\"") != std::string::npos) ++job.complete;
                             std::cerr << event << '\n';
-                        }, inject_failure);
+                        }, inject_failure
+#ifdef OS_EXTENSIONS
+                        , resuming ? &resume : nullptr
+#endif
+                        );
                     queued = true;
                     admitted.set_value();
                     const auto result = result_future.get();
@@ -109,12 +148,18 @@ public:
                         status = snapshot(id, jobs_.at(id), true);
                     }
                     store_.finish(id, encode_ppm(result.image), status);
+#ifdef OS_EXTENSIONS
+                    store_.recovery().forget(id);
+#endif
                     std::lock_guard<std::mutex> lock(mutex_);
                     jobs_.erase(id);
                 } catch (...) {
                     if (!queued) admitted.set_exception(std::current_exception());
                     try { store_.abort(id); }
                     catch (const std::exception& error) { std::cerr << "abort cleanup: " << error.what() << '\n'; }
+#ifdef OS_EXTENSIONS
+                    store_.recovery().forget(id);
+#endif
                     record_failure(id);
                     throw;
                 }
@@ -128,6 +173,9 @@ public:
         } catch (...) {
             try { store_.abort(id); }
             catch (const std::exception& error) { std::cerr << "abort cleanup: " << error.what() << '\n'; }
+#ifdef OS_EXTENSIONS
+            store_.recovery().forget(id);
+#endif
             record_failure(id);
             throw;
         }
@@ -257,6 +305,21 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
             }
             json += "]}";
             reply.assign(json.begin(), json.end());
+#ifdef OS_EXTENSIONS
+        } else if (command == "EXTENSIONS") {
+            if (user != "admin") throw std::runtime_error("administrator required");
+            const auto policy = os_ext::scheduling_policy_from_env();
+            const auto policy_name = policy == os_ext::SchedulingPolicy::Priority ? "priority" :
+                policy == os_ext::SchedulingPolicy::Fifo ? "fifo" : "round_robin";
+            const auto stats = store.filesystem().cache_statistics();
+            std::ostringstream json;
+            json << "{\"policy\":\"" << policy_name << "\",\"recovery\":" << (store.recovery().enabled() ? "true" : "false")
+                 << ",\"cache\":{\"capacity\":" << stats.capacity << ",\"entries\":" << stats.entries
+                 << ",\"hits\":" << stats.hits << ",\"misses\":" << stats.misses << ",\"disk_reads\":" << stats.disk_reads
+                 << ",\"evictions\":" << stats.evictions << ",\"invalidations\":" << stats.invalidations << "}}";
+            const auto value = json.str();
+            reply.assign(value.begin(), value.end());
+#endif
         } else if (command == "ACTIVE") {
             if (user != "admin") throw std::runtime_error("administrator required");
             reply = service.active();

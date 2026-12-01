@@ -10,6 +10,11 @@
 #include <stdexcept>
 #include <utility>
 
+#ifdef OS_EXTENSIONS
+#include "../extensions/cache/block_cache.hpp"
+#include <cstdlib>
+#endif
+
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -32,6 +37,22 @@ constexpr unsigned inode_size = 96;
 constexpr unsigned no_block = std::numeric_limits<unsigned>::max();
 constexpr unsigned super_size = 4096;
 constexpr unsigned format_version = 1;
+
+#ifdef OS_EXTENSIONS
+std::size_t configured_cache_blocks() {
+    const char* value = std::getenv("OS_CACHE_BLOCKS");
+    if (!value) return 256;
+    if (!*value) throw std::runtime_error("OS_CACHE_BLOCKS must be an integer from 0 to 65536");
+    std::size_t result = 0;
+    for (const char* digit = value; *digit; ++digit) {
+        if (*digit < '0' || *digit > '9' || result > 6553 || (result == 6553 && *digit > '6')) {
+            throw std::runtime_error("OS_CACHE_BLOCKS must be an integer from 0 to 65536");
+        }
+        result = result * 10 + static_cast<unsigned>(*digit - '0');
+    }
+    return result;
+}
+#endif
 
 void put(Bytes& data, std::size_t offset, std::uint64_t value, unsigned width = 4) {
     for (unsigned i = 0; i < width; ++i) data.at(offset + i) = static_cast<std::uint8_t>(value >> (8 * i));
@@ -132,6 +153,10 @@ struct InodeFs::State {
     unsigned data_offset = 0;
     unsigned active_bank = 0;
     Metadata meta;
+    mutable std::uint64_t data_disk_reads = 0;
+#ifdef OS_EXTENSIONS
+    mutable os_extensions::BlockCache cache{configured_cache_blocks()};
+#endif
 #ifdef _WIN32
     HANDLE lock = INVALID_HANDLE_VALUE;
 #else
@@ -147,7 +172,7 @@ struct InodeFs::State {
 #endif
     }
 
-    void read_at(std::uint64_t offset, Bytes& data) const {
+    void read_disk_at(std::uint64_t offset, Bytes& data) const {
 #ifdef _WIN32
         const auto positioned = _fseeki64(disk, static_cast<__int64>(offset), SEEK_SET);
 #else
@@ -156,9 +181,46 @@ struct InodeFs::State {
         if (positioned != 0 || std::fread(data.data(), 1, data.size(), disk) != data.size()) {
             throw std::runtime_error("disk image read failed");
         }
+        if (data_offset && offset >= data_offset && offset < data_offset + std::uint64_t(blocks) * block_size) {
+            ++data_disk_reads;
+        }
+    }
+
+    void read_at(std::uint64_t offset, Bytes& data) const {
+#ifdef OS_EXTENSIONS
+        // Only aligned data blocks are cached. Superblock/metadata reads remain direct.
+        if (cache.statistics().capacity && data_offset && offset >= data_offset &&
+            offset < data_offset + std::uint64_t(blocks) * block_size &&
+            (offset - data_offset) % block_size == 0 && data.size() <= block_size) {
+            const auto block = static_cast<unsigned>((offset - data_offset) / block_size);
+            if (const auto* cached = cache.lookup(block)) {
+                std::copy_n(cached->begin(), data.size(), data.begin());
+                return;
+            }
+            Bytes bytes(block_size);
+            read_disk_at(offset, bytes);
+            os_extensions::BlockCache::Block full{};
+            std::copy(bytes.begin(), bytes.end(), full.begin());
+            cache.insert(block, full);
+            std::copy_n(bytes.begin(), data.size(), data.begin());
+            return;
+        }
+#endif
+        read_disk_at(offset, data);
     }
 
     void write_at(std::uint64_t offset, const Bytes& data) {
+#ifdef OS_EXTENSIONS
+        // Invalidate before seeking/writing: even a partial or failed write cannot
+        // leave old cached bytes. Metadata bank commits never overlap this range.
+        const auto begin = std::max<std::uint64_t>(offset, data_offset);
+        const auto end = std::min<std::uint64_t>(offset + data.size(), data_offset + std::uint64_t(blocks) * block_size);
+        if (data_offset && begin < end) {
+            const auto first = static_cast<unsigned>((begin - data_offset) / block_size);
+            const auto last = static_cast<unsigned>((end - 1 - data_offset) / block_size);
+            for (auto block = first; block <= last; ++block) cache.invalidate(block);
+        }
+#endif
 #ifdef _WIN32
         const auto positioned = _fseeki64(disk, static_cast<__int64>(offset), SEEK_SET);
 #else
@@ -330,6 +392,23 @@ InodeFs::InodeFs(const std::filesystem::path& image, std::uint64_t requested_cap
 }
 
 InodeFs::~InodeFs() = default;
+
+InodeFs::CacheStatistics InodeFs::cache_statistics() const {
+    auto& state = *state_;
+    std::lock_guard<std::mutex> lock(state.mutex);
+    CacheStatistics result;
+    result.disk_reads = state.data_disk_reads;
+#ifdef OS_EXTENSIONS
+    const auto cached = state.cache.statistics();
+    result.hits = cached.hits;
+    result.misses = cached.misses;
+    result.evictions = cached.evictions;
+    result.invalidations = cached.invalidations;
+    result.entries = cached.entries;
+    result.capacity = cached.capacity;
+#endif
+    return result;
+}
 
 bool InodeFs::exists(const std::string& path) const {
     auto& state = *state_;

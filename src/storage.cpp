@@ -5,7 +5,11 @@
 #include <stdexcept>
 #include <utility>
 
-JobStore::JobStore(std::filesystem::path root) : disk_(root / "disk.img") {
+JobStore::JobStore(std::filesystem::path root) : disk_(root / "disk.img")
+#ifdef OS_EXTENSIONS
+    , recovery_(disk_)
+#endif
+{
     disk_.mkdir("/jobs");
 }
 
@@ -51,6 +55,14 @@ void JobStore::finish(const std::string& job_id, const Bytes& image, const std::
     std::lock_guard<std::mutex> lock(mutex_);
     const auto path = job_path(job_id);
     if (disk_.exists(path + "/status.json")) throw std::runtime_error("completed job is immutable");
+#ifdef OS_EXTENSIONS
+    if (recovery_.enabled() && disk_.exists(path + "/result.ppm")) {
+        // A process may exit after publishing the image but before the marker.
+        // Reuse verified bytes instead of allocating a second full image.
+        if (disk_.read(path + "/result.ppm") != image)
+            throw std::runtime_error("saved final image differs from recovered tiles");
+    } else
+#endif
     disk_.write(path + "/result.ppm", image);
     // Only the last successful write makes the completed image downloadable.
     disk_.write(path + "/status.json", Bytes(status_json.begin(), status_json.end()));

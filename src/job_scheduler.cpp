@@ -1,5 +1,8 @@
 #include "job_scheduler.hpp"
 #include "worker.hpp"
+#ifdef OS_EXTENSIONS
+#include "../extensions/scheduling/policy_queue.hpp"
+#endif
 
 #include <chrono>
 #include <condition_variable>
@@ -46,8 +49,12 @@ struct SharedScheduler::State {
     std::filesystem::path executable;
     std::vector<std::unique_ptr<Worker>> workers;
     std::vector<std::thread> threads;
+#ifdef OS_EXTENSIONS
+    os_ext::PolicyQueue<Task> ready{os_ext::scheduling_policy_from_env()};
+#else
     std::deque<Task> high_queue;
     std::deque<Task> normal_queue;
+#endif
     std::mutex mutex;
     std::condition_variable changed;
     std::unordered_map<unsigned long, BusyWorker> busy;
@@ -94,7 +101,30 @@ struct SharedScheduler::State {
         job.promise.set_exception(error);
     }
 
-    std::deque<Task>& queue(bool high) { return high ? high_queue : normal_queue; }
+    bool empty() const {
+#ifdef OS_EXTENSIONS
+        return ready.empty();
+#else
+        return high_queue.empty() && normal_queue.empty();
+#endif
+    }
+    void enqueue(Task task, bool high) {
+#ifdef OS_EXTENSIONS
+        ready.push(std::move(task), high);
+#else
+        (high ? high_queue : normal_queue).push_back(std::move(task));
+#endif
+    }
+    Task take() {
+#ifdef OS_EXTENSIONS
+        return ready.pop();
+#else
+        auto& queue = high_queue.empty() ? normal_queue : high_queue;
+        auto task = std::move(queue.front());
+        queue.pop_front();
+        return task;
+#endif
+    }
 
     void run_slot(unsigned slot) noexcept {
         for (;;) {
@@ -103,17 +133,16 @@ struct SharedScheduler::State {
             bool inject = false;
             {
                 std::unique_lock<std::mutex> lock(mutex);
-                changed.wait(lock, [&] { return stopping || !high_queue.empty() || !normal_queue.empty(); });
-                if (high_queue.empty() && normal_queue.empty()) break;
-                auto& ready = high_queue.empty() ? normal_queue : high_queue;
-                task = std::move(ready.front());
-                ready.pop_front();
+                changed.wait(lock, [&] { return stopping || !empty(); });
+                if (empty()) break;
+                task = take();
                 if (task.job->failed) continue;
                 auto& job = *task.job;
-                attempt = ++job.attempts[task.tile_id];
                 inject = job.inject_failure && !job.injected;
                 if (inject) job.injected = true;
                 try {
+                    if (job.attempts[task.tile_id] >= 3) throw std::runtime_error("tile exhausted three attempts before restart");
+                    attempt = ++job.attempts[task.tile_id];
                     if (!workers[slot]) workers[slot] = std::make_unique<Worker>(executable);
                     busy.emplace(workers[slot]->pid(), BusyWorker{workers[slot].get(), job.id, task.tile_id, attempt});
                     emit(job, "tile_dispatched", task.tile_id, attempt, workers[slot]->pid());
@@ -144,7 +173,7 @@ struct SharedScheduler::State {
                     if (job.failed) continue;
                     emit(job, "worker_exit", task.tile_id, attempt, pid);
                     if (attempt >= 3) throw std::runtime_error("tile failed after three attempts");
-                    queue(job.high).push_back(task);
+                    enqueue(task, job.high);
                     emit(job, "tile_requeued", task.tile_id, attempt, pid);
                     changed.notify_all();
                     continue;
@@ -204,9 +233,15 @@ std::string SharedScheduler::snapshot() const {
         json << ']';
     };
     json << "{\"high_queue\":";
+#ifdef OS_EXTENSIONS
+    write_queue(state_->ready.high_queue());
+    json << ",\"normal_queue\":";
+    write_queue(state_->ready.normal_queue());
+#else
     write_queue(state_->high_queue);
     json << ",\"normal_queue\":";
     write_queue(state_->normal_queue);
+#endif
     json << ",\"workers\":[";
     bool comma = false;
     for (const auto& entry : state_->busy) {
@@ -222,7 +257,11 @@ std::string SharedScheduler::snapshot() const {
 
 std::future<SchedulerResult> SharedScheduler::submit(std::string job_id, Image source, Operation operation,
                                                     bool high, TileCommit commit, EventCallback on_event,
-                                                    bool inject_failure) {
+                                                    bool inject_failure
+#ifdef OS_EXTENSIONS
+                                                    , const os_ext::ResumeState* resume
+#endif
+                                                    ) {
     if (source.width == 0 || source.height == 0 || source.width > max_image_edge || source.height > max_image_edge ||
         source.pixels.size() != static_cast<std::size_t>(source.width) * source.height * 3 || !commit) {
         throw std::runtime_error("invalid image or tile commit callback");
@@ -243,20 +282,44 @@ std::future<SchedulerResult> SharedScheduler::submit(std::string job_id, Image s
     job->commit = std::move(commit);
     job->on_event = std::move(on_event);
     job->result.image = {job->source.width, job->source.height, Bytes(job->source.pixels.size())};
+#ifdef OS_EXTENSIONS
+    if (resume) {
+        if (resume->pixels.size() != job->tiles.size() || resume->attempts.size() != job->tiles.size())
+            throw std::runtime_error("invalid resumed scheduler geometry");
+        job->attempts = resume->attempts;
+        job->result.events = resume->events;
+        for (const auto& tile : job->tiles) {
+            const auto& pixels = resume->pixels[tile.id];
+            if (pixels.empty()) continue;
+            if (pixels.size() != static_cast<std::size_t>(tile.width) * tile.height * 3)
+                throw std::runtime_error("invalid resumed scheduler tile");
+            place_tile(job->result.image, tile, pixels);
+            job->committed[tile.id] = true;
+            --job->remaining;
+        }
+    }
+#endif
     auto future = job->promise.get_future();
     {
         std::lock_guard<std::mutex> lock(state_->mutex);
         if (state_->stopping) throw std::runtime_error("scheduler is shutting down");
-        auto& ready = state_->queue(high);
+#ifndef OS_EXTENSIONS
+        auto& ready = high ? state_->high_queue : state_->normal_queue;
         const auto old_size = ready.size();
+#endif
         try {
             for (std::size_t tile = 0; tile < job->tiles.size(); ++tile) {
-                ready.push_back({job, static_cast<unsigned>(tile)});
+                if (!job->committed[tile]) state_->enqueue({job, static_cast<unsigned>(tile)}, high);
             }
         } catch (...) {
+#ifdef OS_EXTENSIONS
+            state_->ready.remove_job(job->id);
+#else
             while (ready.size() > old_size) ready.pop_back();
+#endif
             throw;
         }
+        if (job->remaining == 0) job->promise.set_value(std::move(job->result));
     }
     state_->changed.notify_all();
     return future;
