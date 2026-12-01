@@ -1,0 +1,17 @@
+{
+  "base-suite.txt": {
+    "compiled_targets": 6,
+    "test_entrypoints": 22,
+    "exit_code": 0
+  },
+  "extension-suite.txt": {
+    "compiled_targets": 4,
+    "test_entrypoints": 21,
+    "exit_code": 0
+  },
+  "platform": "Windows-11-10.0.26100-SP0",
+  "python": "3.12.9",
+  "server_sha256": "7edcd95fd009559bf718f4d2bf55fa15cfac638028a693ce67d4b061bf21af42",
+  "date": "2026-12-01",
+  "timezone": "Asia/Shanghai"
+}

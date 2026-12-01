@@ -1,0 +1,13 @@
+# Included after base targets exist. No extensions are linked by default.
+foreach(target os_server scheduler_check shared_scheduler_check storage_check worker_handle_check net_reply_check)
+    if(TARGET ${target})
+        target_compile_definitions(${target} PRIVATE OS_EXTENSIONS)
+        if(WIN32)
+            target_compile_definitions(${target} PRIVATE _WIN32_WINNT=0x0601 WINVER=0x0601)
+        endif()
+    endif()
+endforeach()
+target_sources(os_server PRIVATE ${CMAKE_CURRENT_LIST_DIR}/recovery/checkpoint.cpp)
+if(TARGET storage_check)
+    target_sources(storage_check PRIVATE ${CMAKE_CURRENT_LIST_DIR}/recovery/checkpoint.cpp)
+endif()

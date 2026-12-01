@@ -1,6 +1,9 @@
 #pragma once
 
 #include "scheduler.hpp"
+#ifdef OS_EXTENSIONS
+#include "../extensions/recovery/state.hpp"
+#endif
 
 #include <future>
 #include <memory>
@@ -18,7 +21,11 @@ public:
 
     std::future<SchedulerResult> submit(std::string job_id, Image source, Operation operation,
                                         bool high, TileCommit commit, EventCallback on_event,
-                                        bool inject_failure = false);
+                                        bool inject_failure = false
+#ifdef OS_EXTENSIONS
+                                        , const os_ext::ResumeState* resume = nullptr
+#endif
+                                        );
     bool terminate_worker(unsigned long pid);
     std::vector<unsigned long> busy_pids() const;
     std::string snapshot() const;

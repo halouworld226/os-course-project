@@ -2,6 +2,9 @@
 
 #include "image.hpp"
 #include "inode_fs.hpp"
+#ifdef OS_EXTENSIONS
+#include "../extensions/recovery/checkpoint.hpp"
+#endif
 
 #include <filesystem>
 #include <string>
@@ -22,9 +25,16 @@ public:
     Bytes tile(const std::string& job_id, unsigned tile_id) const;
     std::string owner(const std::string& job_id) const;
     std::vector<std::pair<std::string, std::string>> completed_jobs(const std::string& user) const;
+#ifdef OS_EXTENSIONS
+    os_ext::Recovery& recovery() { return recovery_; }
+    const InodeFs& filesystem() const { return disk_; }
+#endif
 
 private:
     std::string job_path(const std::string& job_id) const;
     mutable std::mutex mutex_;
     InodeFs disk_;
+#ifdef OS_EXTENSIONS
+    os_ext::Recovery recovery_;
+#endif
 };

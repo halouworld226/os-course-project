@@ -2,6 +2,7 @@
 
 #include "image.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -15,6 +16,12 @@ public:
         unsigned used_inodes;
         unsigned free_blocks;
         unsigned data_blocks;
+    };
+
+    struct CacheStatistics {
+        std::uint64_t hits = 0, misses = 0, disk_reads = 0;
+        std::uint64_t evictions = 0, invalidations = 0;
+        std::size_t entries = 0, capacity = 0;
     };
 
     explicit InodeFs(const std::filesystem::path& image,
@@ -31,6 +38,8 @@ public:
     void remove(const std::string& path);
     void remove_tree(const std::string& path);
     Statistics statistics() const;
+    // Application data-block reads, not physical device I/O. Base builds disable caching.
+    CacheStatistics cache_statistics() const;
 
 private:
     struct State;
