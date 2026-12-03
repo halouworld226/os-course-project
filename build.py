@@ -63,6 +63,7 @@ def main():
         run([sys.executable, ROOT / "tests/web_smoke.py", server, "--session"])
         run([sys.executable, ROOT / "tests/web_priority_check.py", server])
         run([sys.executable, ROOT / "tests/web_reconcile_check.py", server])
+        run([sys.executable, ROOT / "tests/demo_check.py", server])
         run([sys.executable, ROOT / "tests/catalog_check.py", server])
         run([sys.executable, ROOT / "tests/http_check.py", server])
         run([sys.executable, ROOT / "tests/acceptance.py", server])
@@ -70,8 +71,13 @@ def main():
         run([sys.executable, ROOT / "tests/disk_full_check.py", server])
         node = shutil.which("node")
         if node:
-            run([node, ROOT / "tests/tile_state_check.js"])
-            run([node, ROOT / "tests/tile_loader_check.js"])
+            run([node, ROOT / "tests/demo_launcher_check.js"])
+            version = subprocess.check_output([node, "--version"], text=True).strip().lstrip("v")
+            if int(version.split(".")[0]) >= 16:
+                run([node, ROOT / "tests/tile_state_check.js"])
+                run([node, ROOT / "tests/tile_loader_check.js"])
+            else:
+                print("Node.js 16+ required for optional tile checks; current Node is older.", flush=True)
         else:
             print("Node.js unavailable: optional JavaScript state check not run.", flush=True)
         if args.tcp:

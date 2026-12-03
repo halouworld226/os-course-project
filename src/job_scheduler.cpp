@@ -5,6 +5,7 @@
 #endif
 
 #include <chrono>
+#include <cstdlib>
 #include <condition_variable>
 #include <deque>
 #include <exception>
@@ -22,6 +23,7 @@ struct SharedScheduler::State {
         Operation operation;
         bool high;
         bool inject_failure;
+        bool inject_halfway = false;
         bool injected = false;
         bool failed = false;
         std::vector<Tile> tiles;
@@ -44,6 +46,7 @@ struct SharedScheduler::State {
         std::string job_id;
         unsigned tile_id;
         unsigned attempt;
+        unsigned slot;
     };
 
     std::filesystem::path executable;
@@ -59,6 +62,7 @@ struct SharedScheduler::State {
     std::condition_variable changed;
     std::unordered_map<unsigned long, BusyWorker> busy;
     bool stopping = false;
+    bool demo_failure_injected = false;
 
     explicit State(std::filesystem::path path, unsigned count) : executable(std::move(path)) {
         if (count == 0 || count > 16) throw std::runtime_error("worker count must be 1..16");
@@ -138,13 +142,16 @@ struct SharedScheduler::State {
                 task = take();
                 if (task.job->failed) continue;
                 auto& job = *task.job;
-                inject = job.inject_failure && !job.injected;
+                inject = !job.injected && (job.inject_failure ||
+                    (job.inject_halfway && !demo_failure_injected &&
+                     job.remaining <= job.tiles.size() / 2));
                 if (inject) job.injected = true;
+                if (inject && job.inject_halfway) demo_failure_injected = true;
                 try {
                     if (job.attempts[task.tile_id] >= 3) throw std::runtime_error("tile exhausted three attempts before restart");
                     attempt = ++job.attempts[task.tile_id];
                     if (!workers[slot]) workers[slot] = std::make_unique<Worker>(executable);
-                    busy.emplace(workers[slot]->pid(), BusyWorker{workers[slot].get(), job.id, task.tile_id, attempt});
+                    busy.emplace(workers[slot]->pid(), BusyWorker{workers[slot].get(), job.id, task.tile_id, attempt, slot});
                     emit(job, "tile_dispatched", task.tile_id, attempt, workers[slot]->pid());
                 } catch (...) {
                     if (workers[slot]) busy.erase(workers[slot]->pid());
@@ -248,8 +255,14 @@ std::string SharedScheduler::snapshot() const {
         if (comma) json << ',';
         comma = true;
         const auto& worker = entry.second;
-        json << "{\"pid\":" << entry.first << ",\"job_id\":\"" << worker.job_id << "\",\"tile_id\":"
+        json << "{\"slot\":" << worker.slot << ",\"pid\":" << entry.first << ",\"job_id\":\"" << worker.job_id << "\",\"tile_id\":"
              << worker.tile_id << ",\"attempt_id\":" << worker.attempt << '}';
+    }
+    json << "],\"slots\":[";
+    for (std::size_t slot = 0; slot < state_->workers.size(); ++slot) {
+        if (slot) json << ',';
+        const auto* process = state_->workers[slot].get();
+        json << "{\"slot\":" << slot << ",\"pid\":" << (process ? process->pid() : 0) << '}';
     }
     json << "]}";
     return json.str();
@@ -275,6 +288,8 @@ std::future<SchedulerResult> SharedScheduler::submit(std::string job_id, Image s
     job->operation = operation;
     job->high = high;
     job->inject_failure = inject_failure;
+    const auto* halfway = std::getenv("OS_DEMO_AUTO_HALF");
+    job->inject_halfway = halfway && std::string(halfway) == "1";
     job->tiles = partition(job->source);
     job->remaining = job->tiles.size();
     job->attempts.resize(job->remaining, 0);

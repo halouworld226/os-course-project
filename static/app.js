@@ -89,6 +89,7 @@ function showUser(user) {
   $('#server-jobs-panel').hidden = true;
   $('#queues-panel').hidden = true;
   currentUser = user;
+  $('#demo-panel').hidden = user?.role !== 'admin';
   $('#login').hidden = Boolean(user);
   $('#workspace').hidden = !user;
   $('#identity').replaceChildren();

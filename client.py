@@ -18,11 +18,11 @@ MAX_FRAME = 16 * 1024 * 1024
 class LocalSession:
     """A persistent C++ service using the same protocol over process pipes."""
 
-    def __init__(self, executable, directory):
+    def __init__(self, executable, directory, env=None):
         self.lock = threading.Lock()
         self.log = tempfile.TemporaryFile()
         self.process = subprocess.Popen([str(Path(executable).resolve()), "--session", str(directory)],
-                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log)
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, env=env)
 
     def request(self, command, payload=None):
         with self.lock:
