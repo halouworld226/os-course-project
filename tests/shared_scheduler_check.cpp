@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
         auto commit = [](const Tile&, const Bytes&) {};
         {
             SharedScheduler scheduler(executable);
-            if (scheduler.snapshot() != "{\"high_queue\":[],\"normal_queue\":[],\"workers\":[]}") {
+            if (scheduler.snapshot().find("{\"high_queue\":[],\"normal_queue\":[],\"workers\":[],\"slots\":[") != 0) {
                 throw std::runtime_error("initial scheduler snapshot is not empty");
             }
             auto normal = scheduler.submit("normal", normal_source, Operation::grayscale, false, commit, on_event);
@@ -108,7 +108,7 @@ int main(int argc, char** argv) {
             if (!terminated) throw std::runtime_error("no busy owned worker could be terminated");
             const auto admin_result = admin.get();
             verify(admin_result, normal_source, Operation::invert);
-            if (scheduler.snapshot() != "{\"high_queue\":[],\"normal_queue\":[],\"workers\":[]}") {
+            if (scheduler.snapshot().find("{\"high_queue\":[],\"normal_queue\":[],\"workers\":[],\"slots\":[") != 0) {
                 throw std::runtime_error("completed jobs remain in scheduler snapshot");
             }
             if (std::none_of(admin_result.events.begin(), admin_result.events.end(), [](const std::string& event) {

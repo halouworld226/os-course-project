@@ -1,6 +1,7 @@
 """Loopback web demonstration backed by the C++ image-processing service."""
 
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from http.cookies import SimpleCookie
@@ -80,6 +81,7 @@ class WebApp:
         # second, priority-blind queue.
         self.executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="image-submit")
         self.sessions = {}
+        self.demo = None
         self.manifest = Path(data_directory).resolve() / "web-jobs.json"
         self.manifest.parent.mkdir(parents=True, exist_ok=True)
         self.jobs = json.loads(self.manifest.read_text(encoding="utf-8")) if self.manifest.exists() else {}
@@ -89,6 +91,8 @@ class WebApp:
 
     def close(self):
         self.executor.shutdown(wait=True)
+        if self.demo:
+            self.demo.close()
 
     def save(self):
         temporary = self.manifest.with_suffix(".tmp")
@@ -189,8 +193,13 @@ class WebApp:
     def dispatch(self, method, target, headers, body):
         path = urlsplit(target).path
         query = parse_qs(urlsplit(target).query)
-        if method == "GET" and path in ("/", "/app.js", "/tile-state.js", "/tile-loader.js", "/style.css"):
+        if method == "GET" and path == '/demo.html':
+            return self.response(302, b'', 'text/plain', {'Location': '/'})
+        if method == "GET" and path in ("/", "/worker.html", "/demo-launcher.js", "/demo.js", "/app.js", "/tile-state.js", "/tile-loader.js", "/style.css"):
             filename, mime = {"/": ("index.html", "text/html; charset=utf-8"),
+                              "/worker.html": ("demo.html", "text/html; charset=utf-8"),
+                              "/demo-launcher.js": ("demo-launcher.js", "text/javascript; charset=utf-8"),
+                              "/demo.js": ("demo.js", "text/javascript; charset=utf-8"),
                               "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                               "/tile-state.js": ("tile-state.js", "text/javascript; charset=utf-8"),
                               "/tile-loader.js": ("tile-loader.js", "text/javascript; charset=utf-8"),
@@ -214,6 +223,47 @@ class WebApp:
         username = self.authenticated(headers)
         if not username:
             return self.response(401, {"error": "Sign in to continue"})
+        if path.startswith('/api/demo'):
+            if username != 'admin':
+                return self.response(403, {'error': '此功能需要管理员账号。'})
+            if not self.demo:
+                return self.response(503, {'error': '请使用 --server 指定本地 C++ 程序。'})
+            try:
+                if method == 'GET' and path == '/api/demo/sample':
+                    index = int(query.get('client', ['-1'])[0])
+                    if index not in range(4):
+                        raise ValueError('无效的客户端编号。')
+                    name = ('normal', 'normal-2', 'normal-3', 'normal-4')[index]
+                    return self.response(200, (STATIC.parent / 'samples' / (name + '.ppm')).read_bytes(),
+                                         'image/x-portable-pixmap')
+                if method == 'POST' and path == '/api/demo/start':
+                    supplied = json.loads(body) if body else {}
+                    raw = supplied.get('images', [])
+                    if len(raw) != 4:
+                        raise ValueError('请选择四张 PPM 图片。')
+                    sources = [base64.b64decode(item, validate=True) for item in raw]
+                    return self.response(202, self.demo.start(sources, supplied.get('operation', 'grayscale')))
+                if method == 'GET' and path == '/api/demo':
+                    return self.response(200, self.demo.snapshot())
+                if method == 'POST' and path == '/api/demo/terminate':
+                    return self.response(200, self.demo.terminate(query.get('pid', [''])[0]))
+                if method == 'GET' and path == '/api/demo/download':
+                    index = int(query.get('client', ['-1'])[0])
+                    return self.response(200, self.demo.download(index), 'image/x-portable-pixmap',
+                        {'Content-Disposition': 'attachment; filename="demo-result.ppm"'})
+                if method == 'GET' and path == '/api/demo/preview':
+                    index = int(query.get('client', ['-1'])[0])
+                    return self.response(200, ppm_to_bmp(self.demo.download(index)), 'image/bmp')
+                if method == 'GET' and path == '/api/demo/tile':
+                    tile = query.get('id', [''])[0]
+                    if not tile.isdecimal():
+                        raise ValueError('无效图块编号。')
+                    index = int(query.get('client', ['-1'])[0])
+                    pixels = self.demo.tile(index, tile)
+                    return self.response(200, ppm_to_bmp(pixels), 'image/bmp')
+            except (OSError, ValueError) as error:
+                return self.response(409, {'error': str(error)})
+            return self.response(404, {'error': 'Unknown demo endpoint'})
         if method == "GET" and path == "/api/me":
             return self.response(200, {"username": username, "role": ACCOUNTS[username]})
         if method == "GET" and path in ("/api/active", "/api/queues"):
@@ -348,6 +398,8 @@ def main():
         from extensions.integration.web_recovery import with_recovery
         app_class = with_recovery(WebApp)
     app = app_class(backend, args.data, serialize_backend=False)
+    from demo import ProcessDemo
+    app.demo = ProcessDemo(args.server, args.data, ppm_to_bmp)
     try:
         with ThreadingHTTPServer(("127.0.0.1", args.web_port), handler_for(app)) as server:
             print(f"Open http://127.0.0.1:{server.server_port} — alice / bob / admin, password {PASSWORD}", flush=True)
