@@ -5,12 +5,12 @@
   let windows = [];
   const defaultNames = ['normal.ppm', 'normal-2.ppm', 'normal-3.ppm', 'normal-4.ppm'];
   const inputs = [...document.querySelectorAll('.demo-source')];
-  inputs.forEach((input, index) => input.addEventListener('change', () => {
+  inputs.forEach((input, index) => input.onchange = () => {
     const status = input.parentElement.querySelector('.sample-source');
     status.textContent = input.files[0]
       ? `本次使用上传文件：${input.files[0].name}`
       : `未选择文件时使用内置样例：${defaultNames[index]}`;
-  }));
+  });
   function encode(bytes) {
     let value = '';
     for (let i = 0; i < bytes.length; i += 8192) {
