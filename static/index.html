@@ -11,48 +11,50 @@
   <header><div><span class="mark">OS</span><strong>并行图像实验台</strong></div><div id="identity"></div></header>
   <main>
     <section id="login" class="login panel">
-      <h1>打开实验台</h1><p class="muted">提交图片，核对工作进程与图块执行记录。</p>
+      <h1>打开实验台 <span class="info-tip" tabindex="0" title="提交图片，查看工作进程与图块执行记录。">i</span></h1>
       <form id="login-form">
         <label>演示账号<select name="username"><option>alice</option><option>bob</option><option>admin</option></select></label>
         <label>密码<input name="password" type="password" value="demo123" autocomplete="current-password" required></label>
         <button type="submit">登录</button>
       </form>
-      <p class="muted small">alice 和 bob 查看各自作业，admin 查看全部作业。演示密码为 demo123。</p>
+      <span class="info-tip" tabindex="0" title="alice 和 bob 查看各自作业，admin 查看全部作业。演示密码为 demo123。">i</span>
     </section>
     <div id="workspace" hidden>
-      <div class="intro"><div><h1>图像处理与执行记录</h1><p class="muted">显示 C++ 服务返回的结果、PID 与每次处理尝试。</p></div><a class="button secondary" href="/api/sample" download>下载示例 PPM</a></div>
-      <section id="demo-panel" class="panel" hidden>
-        <h2>多客户端并发实验</h2>
-          <label>客户端 1 图片<input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">未选择文件时使用内置样例：normal.ppm</span></label>
-          <label>客户端 2 图片<input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">未选择文件时使用内置样例：normal-2.ppm</span></label>
-          <label>客户端 3 图片<input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">未选择文件时使用内置样例：normal-3.ppm</span></label>
-          <label>客户端 4 图片<input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">未选择文件时使用内置样例：normal-4.ppm</span></label>
-          <label>操作<select id="demo-operation"><option value="grayscale">灰度化</option><option value="invert">反色</option></select></label>
-          <button id="demo-start">启动并发作业</button>
-          <p id="demo-message" role="status"></p>
-      </section>
+      <div class="intro"><div><h1>图像处理与执行记录 <span class="info-tip" tabindex="0" title="显示 C++ 服务返回的结果、PID 与每次处理尝试。">i</span></h1></div><a class="button secondary" href="/api/sample" download>下载示例 PPM</a></div>
       <div class="layout">
         <aside>
           <section class="panel"><h2>提交作业</h2><form id="submit-form">
-            <label>原图<input name="image" type="file" accept=".ppm,image/x-portable-pixmap" required></label>
-            <p class="small muted">P6 PPM，最大 2048 × 2048。</p>
+            <label>原图（可多选） <span class="info-tip" tabindex="0" title="一次最多选择 8 张 P6 PPM 图片；每张最大 16 MiB，宽高不超过 2048 像素。">i</span><input name="image" type="file" accept=".ppm,image/x-portable-pixmap" multiple required></label>
             <label>处理操作<select name="operation"><option value="grayscale">灰度化</option><option value="invert">反色</option></select></label>
             <label>优先级<select name="priority"><option value="normal">普通</option><option value="high">高</option></select></label>
             <label class="checkbox"><input name="fault" type="checkbox">演示一次工作进程退出与重派</label>
-            <button type="submit">开始处理</button>
+            <button type="submit">提交图像</button>
           </form></section>
           <section class="panel"><div class="section-title"><h2>作业</h2><button id="refresh" class="text-button">刷新</button></div><div id="jobs" class="job-list"></div></section>
         </aside>
         <div>
-          <section id="server-jobs-panel" class="panel" hidden><div class="section-title"><h2>服务端作业</h2><span class="muted small">管理员视图</span></div><div class="table-scroll"><table><thead><tr><th>作业</th><th>优先级</th><th>状态</th><th>已提交图块</th></tr></thead><tbody id="server-jobs"></tbody></table></div></section>
-          <section id="queues-panel" class="panel" hidden><div class="section-title"><h2>就绪队列与工作进程</h2><span class="muted small">按服务端队列顺序显示</span></div><div class="queues"><div><h3>高优先级 <span id="high-count"></span></h3><ol id="high-queue"></ol></div><div><h3>普通优先级 <span id="normal-count"></span></h3><ol id="normal-queue"></ol></div></div><div id="global-workers"></div></section>
+          <section id="server-jobs-panel" class="panel" hidden><div class="section-title"><h2>服务端作业 <span class="info-tip" tabindex="0" title="管理员可查看所有用户的在途作业。">i</span></h2></div><div class="table-scroll"><table><thead><tr><th>作业</th><th>优先级</th><th>状态</th><th>已提交图块</th></tr></thead><tbody id="server-jobs"></tbody></table></div></section>
+          <section id="queues-panel" class="panel" hidden><div class="section-title"><h2>就绪队列与工作进程 <span class="info-tip" tabindex="0" title="按服务端队列顺序显示等待中的图块和忙碌进程。">i</span></h2></div><div class="queues"><div><h3>高优先级 <span id="high-count"></span></h3><ol id="high-queue"></ol></div><div><h3>普通优先级 <span id="normal-count"></span></h3><ol id="normal-queue"></ol></div></div><div id="global-workers"></div></section>
           <section class="panel result-panel"><div class="section-title"><div><h2 id="result-title">选择一个作业</h2><p id="job-details" class="muted small">完成后可以查看图像与图块记录。</p></div><a id="download" class="button secondary" hidden>下载结果</a></div>
-            <p id="processing" class="notice" hidden>服务端正在处理。TCP 模式会更新图块事件，完成后可查看整图与下载结果。</p>
-            <div id="preview-wrap" hidden><div class="image-stage"><img id="preview" alt="处理后的完整图像" hidden><canvas id="grid" aria-label="点击图块查看执行记录"></canvas></div><div class="tile-legend">灰：等待 · 黄：运行 · 实际像素：已完成 · 红框：发生重试</div><p class="small muted">点击图块查看尝试。处理中仅显示已成功提交图块的真实像素。</p></div>
+            <p id="processing" class="notice" hidden>服务端正在处理。</p>
+            <div id="preview-wrap" hidden><div class="image-stage"><img id="preview" alt="处理后的完整图像" hidden><canvas id="grid" aria-label="点击图块查看执行记录"></canvas></div><span class="info-tip" tabindex="0" title="灰：等待；黄：运行；实际像素：已完成；红框：重试。点击图块查看尝试记录。">i</span></div>
+            <div id="heatmap-panel" hidden><h3>进程运行热力图 <span class="info-tip" tabindex="0" title="每格是一块图像；颜色区分 PID，深色表示处理耗时较长。悬停图块查看细节。">i</span></h3><div id="heatmap" aria-label="图块处理耗时热力图"></div><div id="heatmap-legend" hidden></div></div>
             <div id="empty" class="empty">上传图片，或从左侧选择已完成的作业。</div>
           </section>
-          <section class="panel"><div class="section-title"><h2>工作进程时间线</h2><span class="muted small">由派发和提交时间绘制</span></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
-          <section class="panel"><div class="section-title"><h2>图块尝试历史</h2><select id="tile-select" aria-label="选择图块"><option value="">全部图块</option></select></div><div class="table-scroll"><table><thead><tr><th>图块</th><th>尝试</th><th>PID</th><th>事件</th><th>时间</th></tr></thead><tbody id="history"></tbody></table></div></section>
+          <section id="demo-panel" class="panel" hidden>
+            <div class="section-title"><h2>多客户端并发测试</h2></div>
+            <div class="demo-fields">
+              <label class="demo-file-label">客户端 1 图片<div class="demo-file-row"><input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">normal.ppm</span></div></label>
+              <label class="demo-file-label">客户端 2 图片<div class="demo-file-row"><input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">normal-2.ppm</span></div></label>
+              <label class="demo-file-label">客户端 3 图片<div class="demo-file-row"><input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">normal-3.ppm</span></div></label>
+              <label class="demo-file-label">客户端 4 图片<div class="demo-file-row"><input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">normal-4.ppm</span></div></label>
+              <label class="demo-operation">操作<select id="demo-operation"><option value="grayscale">灰度化</option><option value="invert">反色</option></select></label>
+              <div class="demo-action"><button id="demo-start">启动多客户端</button><p id="demo-message" role="status"></p></div>
+            </div>
+          </section>
+          <section id="inodes-panel" class="panel" hidden><div class="section-title"><h2>inode 使用情况 <span class="info-tip" tabindex="0" title="展示当前磁盘镜像的 inode 分配。浅灰为空闲，蓝绿为文件，深蓝为目录；悬停色块查看编号、类型、父目录和文件大小。">i</span></h2><span id="inode-summary" class="small muted"></span></div><canvas id="inode-map" width="1024" height="192" aria-label="inode 分配图"></canvas></section>
+          <section class="panel"><div class="section-title"><h2>工作进程时间线 <span class="info-tip" tabindex="0" title="根据派发和结束事件绘制各 PID 的图块执行时段。">i</span></h2></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
+          <section class="panel"><div class="section-title"><h2>图块尝试历史</h2><select id="tile-select" aria-label="选择图块"><option value="">全部图块</option></select></div><div class="table-scroll history-scroll"><table><thead><tr><th>图块</th><th>尝试</th><th>PID</th><th>事件</th><th>时间</th></tr></thead><tbody id="history"></tbody></table></div></section>
         </div>
       </div>
     </div>

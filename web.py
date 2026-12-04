@@ -104,7 +104,7 @@ class WebApp:
         # Read-only requests may be retried after a transient busy response or
         # transport error. Never repeat ENQUEUE/SUBMIT/KILL after an ambiguous
         # disconnect: those requests have side effects.
-        idempotent = command.split(" ", 1)[0] in {"STATUS", "LIST", "GET", "TILE", "ACTIVE", "QUEUES"}
+        idempotent = command.split(" ", 1)[0] in {"STATUS", "LIST", "GET", "TILE", "ACTIVE", "QUEUES", "INODES"}
         for attempt in range(3):
             try:
                 with self.backend_lock if self.serialize_backend else nullcontext():
@@ -295,6 +295,13 @@ class WebApp:
                 return self.response(409, {"error": str(error)})
         if method == "GET" and path == "/api/sample":
             return self.response(200, sample_ppm(), "image/x-portable-pixmap", {"Content-Disposition": 'attachment; filename="sample.ppm"'})
+        if method == "GET" and path == "/api/inodes":
+            if ACCOUNTS[username] != "admin":
+                return self.response(403, {"error": "Administrator access required"})
+            try:
+                return self.response(200, json.loads(self.send("INODES")))
+            except (OSError, ValueError) as error:
+                return self.response(502, {"error": str(error)})
         if method == "POST" and path == "/api/jobs":
             operation = query.get("operation", ["grayscale"])[0]
             fault = query.get("fault", ["0"])[0] == "1"

@@ -1,5 +1,7 @@
 # 并行图像处理与故障恢复系统
 
+文档按主题归档，入口见 [文档导航](docs/README.md)。
+
 2026 秋季操作系统实训。C++17 实现服务端、共享四工作进程池、两级优先队列、进程退出恢复和自建 inode 磁盘镜像；Python 标准库提供网页与测试，浏览器展示真实图块、队列、PID 和执行记录。
 
 本分支新增 LRU 缓存、整盘备份恢复、三种调度策略比较和服务器崩溃续算，代码集中在 `extensions/`，默认构建仍为基础版。使用扩展版请看 [扩展说明](extensions/README.md) 和 [Windows 测试指南（简版）](extensions/docs/WINDOWS-TEST-MANUAL.md)。扩展的实测记录为 Windows，Linux 扩展验收仍待完成。
@@ -20,7 +22,7 @@
 | 浏览器人工演示、截图与现场操作复核 | 组内继续复核，按下方清单留证 |
 | 英文报告、英文 PPT、成员贡献、答辩讲解 | 需要四人分别补齐并汇总 |
 
-2026-11-30 已在 Windows 严格构建并从压缩包重新解压复跑；Ubuntu WSL 2 使用 g++ 13.3.0／Python 3.12.3 完成 `python3 build.py --test --tcp`，包括真实 TCP/HTTP、多用户、外部 kill、像素与重启验证。最后一次复查修正了两处轻微前端预览队列清理，并通过 JS 检查。详细证据与验证边界见 [CHECKPOINT.md](CHECKPOINT.md) 和 [evidence/linux-summary.md](evidence/linux-summary.md)。
+2026-11-30 已在 Windows 严格构建并从压缩包重新解压复跑；Ubuntu WSL 2 使用 g++ 13.3.0／Python 3.12.3 完成 `python3 build.py --test --tcp`，包括真实 TCP/HTTP、多用户、外部 kill、像素与重启验证。最后一次复查修正了两处轻微前端预览队列清理，并通过 JS 检查。详细证据与验证边界见 [CHECKPOINT.md](docs/releases/CHECKPOINT.md) 和 [evidence/linux-summary.md](evidence/linux-summary.md)。
 
 每位组员的工作是理解负责模块、独立复现测试、完成必要修正、整理英文说明与答辩材料。选做扩展另行决定，当前基础要求不依赖 LRU、整盘备份或服务器崩溃后续算。
 
@@ -110,7 +112,7 @@ python3 web.py --server ./build/os_server --data "$HOME/.local/share/os-course-p
 
 画布：灰色等待、黄色运行、完成块显示真实处理像素，红框表示发生重试。点击图块检查每次尝试的 PID、派发／结束时间和结果。测试性能时把终端 A 的延时设为 0，并记录环境与参数。
 
-更完整步骤见 [DEMO.md](DEMO.md)。网页截图是现场证据；自动 HTTP 通过不等于已经人工确认页面布局。
+更完整步骤见 [DEMO.md](docs/guides/DEMO.md)。网页截图是现场证据；自动 HTTP 通过不等于已经人工确认页面布局。
 
 ## 4. 四人分工与接力产出
 
@@ -148,7 +150,7 @@ git push -u origin feature/scheduler
 
 上面的 add 文件和提交信息是示例，替换为本次实际改动。随后在 GitHub 创建 PR：**base 为 main，compare 为自己的 feature 分支**。说明问题、最终行为、实际测试和剩余限制；由另一名组员检查后合并。改接口时同时通知相关模块，冲突先和对应负责人核对。
 
-构建产物、镜像、缓存、账号本地会话和演示数据已由 `.gitignore` 排除。提交前检查文件列表；`evidence/` 只放与最终版本对应的真实验收材料。详细操作见 [COLLABORATION.md](COLLABORATION.md)。
+构建产物、镜像、缓存、账号本地会话和演示数据已由 `.gitignore` 排除。提交前检查文件列表；`evidence/` 只放与最终版本对应的真实验收材料。详细操作见 [COLLABORATION.md](docs/guides/COLLABORATION.md)。
 
 ## 6. 组员使用 Codex 时的接手提示
 
@@ -164,12 +166,12 @@ git push -u origin feature/scheduler
 
 | 文档／命令 | 用途 |
 |---|---|
-| [CHECKPOINT.md](CHECKPOINT.md) | 当前实现、实际证据和剩余人工验收 |
-| [REQUIREMENTS.md](REQUIREMENTS.md) | 必做要求与验收映射 |
-| [DESIGN.md](DESIGN.md) | 英文架构、数据结构、锁和故障流程 |
-| [STORAGE.md](STORAGE.md) | inode 格式、布局、事务与回收 |
-| [PROTOCOL.md](PROTOCOL.md) | AUTH、ENQUEUE、STATUS、LIST、TILE、KILL 等协议 |
-| [WEB.md](WEB.md)、[DEMO.md](DEMO.md) | 网页与现场演示 |
+| [CHECKPOINT.md](docs/releases/CHECKPOINT.md) | 当前实现、实际证据和剩余人工验收 |
+| [REQUIREMENTS.md](docs/planning/REQUIREMENTS.md) | 必做要求与验收映射 |
+| [DESIGN.md](docs/architecture/DESIGN.md) | 英文架构、数据结构、锁和故障流程 |
+| [STORAGE.md](docs/architecture/STORAGE.md) | inode 格式、布局、事务与回收 |
+| [PROTOCOL.md](docs/architecture/PROTOCOL.md) | AUTH、ENQUEUE、STATUS、LIST、TILE、KILL 等协议 |
+| [WEB.md](docs/architecture/WEB.md)、[DEMO.md](docs/guides/DEMO.md) | 网页与现场演示 |
 | `python3 build.py --test --tcp` | 完整 Linux 构建和真实网络验收 |
 | `python3 tests/acceptance.py build/os_server --tcp --evidence evidence/my-linux-tcp.json` | 真实进程终止／重派／像素与重启，并导出事件 |
 | `python3 tests/http_network_check.py build/os_server` | 真实 HTTP → TCP 后端的多用户流程 |

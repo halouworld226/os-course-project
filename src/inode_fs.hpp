@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 // A fixed-size image with a superblock, redundant metadata banks, an inode table,
 // a free-block bitmap, and linked data blocks. All paths are absolute.
@@ -23,6 +24,10 @@ public:
         std::uint64_t evictions = 0, invalidations = 0;
         std::size_t entries = 0, capacity = 0;
     };
+    struct InodeEntry {
+        unsigned id, kind, parent;
+        std::uint64_t size;
+    };
 
     explicit InodeFs(const std::filesystem::path& image,
                      std::uint64_t capacity = 128ULL * 1024 * 1024);
@@ -38,6 +43,7 @@ public:
     void remove(const std::string& path);
     void remove_tree(const std::string& path);
     Statistics statistics() const;
+    std::vector<InodeEntry> inode_entries() const;
     // Application data-block reads, not physical device I/O. Base builds disable caching.
     CacheStatistics cache_statistics() const;
 

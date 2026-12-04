@@ -8,8 +8,8 @@
   inputs.forEach((input, index) => input.onchange = () => {
     const status = input.parentElement.querySelector('.sample-source');
     status.textContent = input.files[0]
-      ? `本次使用上传文件：${input.files[0].name}`
-      : `未选择文件时使用内置样例：${defaultNames[index]}`;
+      ? input.files[0].name
+      : defaultNames[index];
   });
   function encode(bytes) {
     let value = '';

@@ -542,3 +542,14 @@ InodeFs::Statistics InodeFs::statistics() const {
     for (unsigned i = 0; i < state.blocks; ++i) if (!allocated(state.meta.bitmap, i)) ++free;
     return {state.capacity, used, free, state.blocks};
 }
+
+std::vector<InodeFs::InodeEntry> InodeFs::inode_entries() const {
+    auto& state = *state_;
+    std::lock_guard<std::mutex> lock(state.mutex);
+    std::vector<InodeEntry> result;
+    for (unsigned id = 0; id < state.meta.inodes.size(); ++id) {
+        const auto& inode = state.meta.inodes[id];
+        if (inode.kind) result.push_back({id, inode.kind, inode.parent, inode.size});
+    }
+    return result;
+}

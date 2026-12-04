@@ -323,6 +323,22 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
         } else if (command == "ACTIVE") {
             if (user != "admin") throw std::runtime_error("administrator required");
             reply = service.active();
+        } else if (command == "INODES") {
+            if (user != "admin") throw std::runtime_error("administrator required");
+            const auto stats = store.filesystem().statistics();
+            const auto entries = store.filesystem().inode_entries();
+            std::ostringstream json;
+            json << "{\"capacity\":" << stats.capacity << ",\"used\":" << stats.used_inodes
+                 << ",\"total\":8192,\"free_blocks\":" << stats.free_blocks << ",\"inodes\":[";
+            for (std::size_t i = 0; i < entries.size(); ++i) {
+                if (i) json << ',';
+                const auto& entry = entries[i];
+                json << "{\"id\":" << entry.id << ",\"kind\":" << entry.kind
+                     << ",\"parent\":" << entry.parent << ",\"size\":" << entry.size << '}';
+            }
+            json << "]}";
+            const auto value = json.str();
+            reply.assign(value.begin(), value.end());
         } else if (command == "QUEUES") {
             if (user != "admin") throw std::runtime_error("administrator required");
             reply = service.queues();

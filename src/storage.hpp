@@ -25,9 +25,9 @@ public:
     Bytes tile(const std::string& job_id, unsigned tile_id) const;
     std::string owner(const std::string& job_id) const;
     std::vector<std::pair<std::string, std::string>> completed_jobs(const std::string& user) const;
+    const InodeFs& filesystem() const { return disk_; }
 #ifdef OS_EXTENSIONS
     os_ext::Recovery& recovery() { return recovery_; }
-    const InodeFs& filesystem() const { return disk_; }
 #endif
 
 private:
