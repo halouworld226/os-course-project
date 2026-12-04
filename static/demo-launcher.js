@@ -3,6 +3,14 @@
   const button = document.getElementById('demo-start');
   let starting = false;
   let windows = [];
+  const defaultNames = ['normal.ppm', 'normal-2.ppm', 'normal-3.ppm', 'normal-4.ppm'];
+  const inputs = [...document.querySelectorAll('.demo-source')];
+  inputs.forEach((input, index) => input.addEventListener('change', () => {
+    const status = input.parentElement.querySelector('.sample-source');
+    status.textContent = input.files[0]
+      ? `本次使用上传文件：${input.files[0].name}`
+      : `未选择文件时使用内置样例：${defaultNames[index]}`;
+  }));
   function encode(bytes) {
     let value = '';
     for (let i = 0; i < bytes.length; i += 8192) {
@@ -16,7 +24,7 @@
     button.disabled = true;
     const message = document.getElementById('demo-message');
     let admitted = false;
-    message.textContent = '正在连接四个客户端…';
+    message.textContent = '正在启动独立演示服务并打开四个客户端监视窗口…';
     try {
       const width = Math.floor(screen.availWidth / 2);
       const height = Math.floor(screen.availHeight / 2);
@@ -27,7 +35,6 @@
         }
         if (!windows[i]) throw Error('请允许本站弹出窗口，再点击启动。');
       }
-      const inputs = [...document.querySelectorAll('.demo-source')];
       const images = await Promise.all(inputs.map(async (input, index) => {
         if (input.files[0]) return encode(new Uint8Array(await input.files[0].arrayBuffer()));
         const response = await fetch(`/api/demo/sample?client=${index}`);
@@ -41,7 +48,7 @@
       if (!response.ok) throw Error(data.error || '演示启动失败');
       if (data.jobs?.length !== 4) throw Error('服务未返回四个作业编号');
       admitted = true;
-      message.textContent = '四个客户端已提交不同图片，工作进程正在并行处理。';
+      message.textContent = '四个作业已通过独立 TCP 客户端连接提交；四个窗口用于分别观察作业状态。';
       // Stay disabled until this run ends. A single click owns exactly four windows.
       while (true) {
         await new Promise(resolve => setTimeout(resolve, 1000));

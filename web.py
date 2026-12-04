@@ -195,7 +195,7 @@ class WebApp:
         query = parse_qs(urlsplit(target).query)
         if method == "GET" and path == '/demo.html':
             return self.response(302, b'', 'text/plain', {'Location': '/'})
-        if method == "GET" and path in ("/", "/worker.html", "/demo-launcher.js", "/demo.js", "/app.js", "/tile-state.js", "/tile-loader.js", "/style.css"):
+        if method == "GET" and path in ("/", "/worker.html", "/demo-launcher.js", "/demo.js", "/app.js", "/tile-state.js", "/tile-loader.js", "/style.css", "/vendor/bootstrap/bootstrap.min.css", "/vendor/bootstrap/bootstrap.bundle.min.js"):
             filename, mime = {"/": ("index.html", "text/html; charset=utf-8"),
                               "/worker.html": ("demo.html", "text/html; charset=utf-8"),
                               "/demo-launcher.js": ("demo-launcher.js", "text/javascript; charset=utf-8"),
@@ -203,7 +203,9 @@ class WebApp:
                               "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                               "/tile-state.js": ("tile-state.js", "text/javascript; charset=utf-8"),
                               "/tile-loader.js": ("tile-loader.js", "text/javascript; charset=utf-8"),
-                              "/style.css": ("style.css", "text/css; charset=utf-8")}[path]
+                              "/style.css": ("style.css", "text/css; charset=utf-8"),
+                              "/vendor/bootstrap/bootstrap.min.css": ("vendor/bootstrap/bootstrap.min.css", "text/css; charset=utf-8"),
+                              "/vendor/bootstrap/bootstrap.bundle.min.js": ("vendor/bootstrap/bootstrap.bundle.min.js", "text/javascript; charset=utf-8")}[path]
             return self.response(200, (STATIC / filename).read_bytes(), mime)
         if method == "POST" and path == "/api/login":
             try:

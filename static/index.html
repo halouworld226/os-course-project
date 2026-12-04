@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>并行图像实验台</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -21,13 +22,13 @@
     <div id="workspace" hidden>
       <div class="intro"><div><h1>图像处理与执行记录</h1><p class="muted">显示 C++ 服务返回的结果、PID 与每次处理尝试。</p></div><a class="button secondary" href="/api/sample" download>下载示例 PPM</a></div>
       <section id="demo-panel" class="panel" hidden>
-        <h2>四进程故障恢复演示</h2>
-          <label>客户端 1 图片<input class="demo-source" type="file" accept=".ppm"></label>
-          <label>客户端 2 图片<input class="demo-source" type="file" accept=".ppm"></label>
-          <label>客户端 3 图片<input class="demo-source" type="file" accept=".ppm"></label>
-          <label>客户端 4 图片<input class="demo-source" type="file" accept=".ppm"></label>
+        <h2>多客户端并发实验</h2>
+          <label>客户端 1 图片<input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">未选择文件时使用内置样例：normal.ppm</span></label>
+          <label>客户端 2 图片<input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">未选择文件时使用内置样例：normal-2.ppm</span></label>
+          <label>客户端 3 图片<input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">未选择文件时使用内置样例：normal-3.ppm</span></label>
+          <label>客户端 4 图片<input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">未选择文件时使用内置样例：normal-4.ppm</span></label>
           <label>操作<select id="demo-operation"><option value="grayscale">灰度化</option><option value="invert">反色</option></select></label>
-          <button id="demo-start">启动四个客户端与并行处理</button>
+          <button id="demo-start">启动并发作业</button>
           <p id="demo-message" role="status"></p>
       </section>
       <div class="layout">
@@ -61,5 +62,6 @@
   <script src="/tile-loader.js"></script>
   <script src="/app.js"></script>
   <script src="/demo-launcher.js"></script>
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
 </body>
 </html>

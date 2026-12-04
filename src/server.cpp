@@ -53,8 +53,8 @@ std::string snapshot(const std::string& id, const LiveJob& job, bool complete) {
 
 class JobService {
 public:
-    JobService(JobStore& store, const std::filesystem::path& executable)
-        : store_(store), scheduler_(std::make_unique<SharedScheduler>(executable, 4)) {
+    JobService(JobStore& store, const std::filesystem::path& executable, unsigned workers)
+        : store_(store), scheduler_(std::make_unique<SharedScheduler>(executable, workers)) {
         background_.reserve(8);
 #ifdef OS_EXTENSIONS
         for (const auto& job : store_.recovery().scan()) {
@@ -383,7 +383,13 @@ int main(int argc, char** argv) {
     try {
         const auto executable = std::filesystem::absolute(argv[0]);
         JobStore store(argv[2]);
-        JobService service(store, executable);
+        unsigned worker_count = 4;
+        if (const char* configured = std::getenv("OS_WORKERS")) {
+            const auto parsed = std::from_chars(configured, configured + std::char_traits<char>::length(configured), worker_count);
+            if (parsed.ec != std::errc{} || *parsed.ptr != '\0' || worker_count == 0 || worker_count > 16)
+                throw std::runtime_error("OS_WORKERS must be between 1 and 16");
+        }
+        JobService service(store, executable, worker_count);
         if (std::string_view(argv[1]) == "--session") {
             StdioStream client;
             while (client.has_next()) {
