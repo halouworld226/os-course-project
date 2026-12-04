@@ -1,6 +1,6 @@
 # 四人协作操作说明
 
-日常开发使用仓库 clone，main 为共享基线，各模块用 feature/scheduler、feature/storage、feature/ui、feature/integration。具体分工与运行方法见 [README.md](README.md)。源码 ZIP 可用于运行和提交留档，分支、提交和 PR 在 Git 克隆目录操作。
+日常开发使用仓库 clone，main 为共享基线，各模块用 feature/scheduler、feature/storage、feature/ui、feature/integration。具体分工与运行方法见 [README.md](../../README.md)。源码 ZIP 可用于运行和提交留档，分支、提交和 PR 在 Git 克隆目录操作。
 
 ## 第一次接手
 
