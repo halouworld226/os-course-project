@@ -60,6 +60,7 @@ def main():
                 run([executable])
         run([sys.executable, ROOT / "tests/web_smoke.py", server])
         run([sys.executable, ROOT / "tests/session_check.py", server])
+        run([sys.executable, ROOT / "tests/cancellation_check.py", server])
         run([sys.executable, ROOT / "tests/web_smoke.py", server, "--session"])
         run([sys.executable, ROOT / "tests/web_priority_check.py", server])
         run([sys.executable, ROOT / "tests/web_reconcile_check.py", server])

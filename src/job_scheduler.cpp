@@ -4,6 +4,7 @@
 #include "../extensions/scheduling/policy_queue.hpp"
 #endif
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <condition_variable>
@@ -63,6 +64,7 @@ struct SharedScheduler::State {
     std::mutex mutex;
     std::condition_variable changed;
     std::unordered_map<unsigned long, BusyWorker> busy;
+    std::unordered_map<std::string, std::shared_ptr<Job>> active_jobs;
     bool stopping = false;
     bool demo_failure_injected = false;
     unsigned long long next_sequence = 0;
@@ -107,6 +109,7 @@ struct SharedScheduler::State {
     void fail(Job& job, std::exception_ptr error) {
         if (job.failed) return;
         job.failed = true;
+        active_jobs.erase(job.id);
         job.promise.set_exception(error);
     }
 
@@ -203,12 +206,9 @@ struct SharedScheduler::State {
                     }
                 } catch (...) {
                     const auto pid = workers[slot]->pid();
-                    {
-                        std::lock_guard<std::mutex> lock(mutex);
-                        busy.erase(pid);
-                    }
-                    workers[slot].reset();
                     std::lock_guard<std::mutex> lock(mutex);
+                    busy.erase(pid);
+                    workers[slot].reset();
                     if (job.failed) continue;
                     emit(job, "worker_exit", task.tile_id, attempt, pid);
                     if (attempt >= 3) throw std::runtime_error("tile failed after three attempts");
@@ -226,7 +226,10 @@ struct SharedScheduler::State {
                 place_tile(job.result.image, tile, pixels);
                 job.committed[task.tile_id] = true;
                 emit(job, "tile_committed", task.tile_id, attempt, workers[slot]->pid());
-                if (--job.remaining == 0) job.promise.set_value(std::move(job.result));
+                if (--job.remaining == 0) {
+                    active_jobs.erase(job.id);
+                    job.promise.set_value(std::move(job.result));
+                }
             } catch (...) {
                 std::lock_guard<std::mutex> lock(mutex);
                 if (workers[slot]) busy.erase(workers[slot]->pid());
@@ -241,6 +244,24 @@ SharedScheduler::SharedScheduler(const std::filesystem::path& executable, unsign
     : state_(std::make_unique<State>(executable, workers)) {}
 
 SharedScheduler::~SharedScheduler() = default;
+
+bool SharedScheduler::cancel(const std::string& job_id) {
+    std::lock_guard<std::mutex> lock(state_->mutex);
+    const auto found = state_->active_jobs.find(job_id);
+    if (found == state_->active_jobs.end()) return false;
+    auto job = found->second;
+    // The same mutex guards dispatch, tile commit, and the last-tile promise.
+    // In-flight workers retain their Job and discard their reply on return.
+    state_->fail(*job, std::make_exception_ptr(JobCancelled{}));
+#ifdef OS_EXTENSIONS
+    state_->ready.remove_job(job_id);
+#else
+    auto& queue = job->high ? state_->high_queue : state_->normal_queue;
+    queue.erase(std::remove_if(queue.begin(), queue.end(),
+        [&](const State::Task& task) { return task.job == job; }), queue.end());
+#endif
+    return true;
+}
 
 bool SharedScheduler::terminate_worker(unsigned long pid) {
     std::lock_guard<std::mutex> lock(state_->mutex);
@@ -354,11 +375,14 @@ std::future<SchedulerResult> SharedScheduler::submit(std::string job_id, Image s
         auto& ready = high ? state_->high_queue : state_->normal_queue;
         const auto old_size = ready.size();
 #endif
+        if (job->remaining && !state_->active_jobs.emplace(job->id, job).second)
+            throw std::runtime_error("duplicate active job ID");
         try {
             for (std::size_t tile = 0; tile < job->tiles.size(); ++tile) {
                 if (!job->committed[tile]) state_->enqueue({job, static_cast<unsigned>(tile), {}, 0}, high);
             }
         } catch (...) {
+            state_->active_jobs.erase(job->id);
 #ifdef OS_EXTENSIONS
             state_->ready.remove_job(job->id);
 #else

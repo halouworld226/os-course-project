@@ -65,7 +65,7 @@ def main():
         run([sys.executable, ROOT / 'extensions/tests/recovery_boundaries.py', server, fixture])
         run([sys.executable, ROOT / 'extensions/tests/recovery_pressure.py', server, fixture])
         for script, flags in [('tests/smoke.py', ['--tcp']), ('tests/protocol_check.py', []),
-            ('tests/session_check.py', []), ('tests/web_smoke.py', ['--session']),
+            ('tests/cancellation_check.py', ['--tcp']), ('tests/session_check.py', []), ('tests/web_smoke.py', ['--session']),
             ('tests/acceptance.py', ['--tcp']), ('tests/http_network_check.py', []),
             ('tests/web_priority_check.py', []), ('tests/web_reconcile_check.py', []),
             ('tests/catalog_check.py', []), ('tests/http_check.py', []),

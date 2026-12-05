@@ -14,10 +14,11 @@ TCP requires `AUTH username password\n` before the command. Preconfigured users 
 | `LIST` | None | Committed job IDs and owners, filtered by authenticated user |
 | `ACTIVE` | None | Admin-only currently queued/running jobs |
 | `QUEUES` | None | Admin-only ordered high/normal tile queues and currently busy workers |
+| `CANCEL job-id` | None | Owner or admin. Returns the cancelled STATUS snapshot after subtree cleanup. Repeating within terminal history returns the same snapshot. Completed, publishing, failed and unknown jobs return ERR. |
 | `KILL pid` | None | Admin-only termination of a busy worker belonging to this server |
 
 Flags may appear in either order, once each. Unknown operations, flags, credentials and malformed IDs are rejected. FAULT intentionally terminates one owned worker so the normal failure path can be demonstrated. It does not simulate a completed tile.
 
-The most recent 16 terminal failed jobs remain queryable during the server run. Each keeps at most its last 64 events, with `events_truncated=true` when earlier events were discarded. ACTIVE excludes terminal failures. Completed job histories remain in the inode image. A synchronous SUBMIT waits for completion and has no artificial image-processing deadline in the provided client; ordinary connection/read operations retain a 30-second timeout.
+The most recent 16 failed or cancelled jobs remain queryable during the server run. Each keeps at most its last 64 events, with `events_truncated=true` when earlier events were discarded. ACTIVE excludes both terminal states. CANCEL and the last unique tile commit are serialized by the scheduler mutex. After cancellation, queued tiles are removed and in-flight replies are discarded. No worker is terminated. Completed job histories remain in the inode image. A synchronous SUBMIT waits for completion and has no artificial image-processing deadline in the provided client; ordinary connection/read operations retain a 30-second timeout.
 
 Workers are subprocesses of the same C++ executable (`--worker`). Parent-to-worker payload is one operation byte plus RGB bytes for a single tile; worker-to-parent payload contains processed RGB bytes. Grayscale is `(299*r + 587*g + 114*b + 500) / 1000` using integer division, and inversion is `255 - channel`. Only full expected-length output is accepted. Pipe EOF/error triggers worker reaping and retry of its original-priority tile. A completion callback persists pixels before emitting the unique commit event.

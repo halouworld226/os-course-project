@@ -163,13 +163,17 @@ class WebApp:
             while True:
                 status = json.loads(self.send(f"STATUS {job_id}", username=username))
                 with self.lock:
+                    if self.jobs[ticket]["state"] == "cancelled":
+                        return
                     self.jobs[ticket].update(state=status["state"], job_id=job_id, status=status)
                     self.save()
-                if status["state"] in ("complete", "failed"):
+                if status["state"] in ("complete", "failed", "cancelled"):
                     break
                 time.sleep(.3)
         except Exception as error:
             with self.lock:
+                if self.jobs[ticket]["state"] == "cancelled":
+                    return
                 self.jobs[ticket].update(state="failed", error=str(error))
                 self.save()
 
@@ -330,13 +334,30 @@ class WebApp:
             with self.lock:
                 jobs = [dict(job) for job in self.jobs.values() if job["owner"] == username or ACCOUNTS[username] == "admin"]
             return self.response(200, {"jobs": jobs})
-        if method == "GET" and path.startswith("/api/jobs/"):
+        if method in ("GET", "POST") and path.startswith("/api/jobs/"):
             pieces = path.split("/")
             ticket = pieces[3]
             with self.lock:
                 job = dict(self.jobs.get(ticket, {}))
             if not job or (job["owner"] != username and ACCOUNTS[username] != "admin"):
                 return self.response(404, {"error": "Job not found"})
+            if method == "POST":
+                if pieces[4:] != ["cancel"]:
+                    return self.response(404, {"error": "Unknown job endpoint"})
+                if job["state"] == "cancelled":
+                    return self.response(200, job)
+                if not job.get("job_id") or job["state"] not in ("queued", "running"):
+                    return self.response(409, {"error": "只能取消已接收且尚未完成的作业"})
+                try:
+                    status = json.loads(self.send(f"CANCEL {job['job_id']}", username=username))
+                except ValueError:
+                    return self.response(409, {"error": "取消未确认，请刷新作业状态"})
+                except OSError:
+                    return self.response(502, {"error": "连接中断，请刷新作业状态"})
+                with self.lock:
+                    self.jobs[ticket].update(state=status["state"], status=status)
+                    self.save()
+                    return self.response(200, self.jobs[ticket])
             if len(pieces) == 4:
                 return self.response(200, job)
             if len(pieces) == 6 and pieces[4] == "tiles" and pieces[5].isdecimal():

@@ -10,6 +10,7 @@
 
 #include <charconv>
 #include <chrono>
+#include <condition_variable>
 #include <csignal>
 #include <deque>
 #include <iostream>
@@ -153,6 +154,18 @@ public:
 #endif
                     std::lock_guard<std::mutex> lock(mutex_);
                     jobs_.erase(id);
+                } catch (const JobCancelled&) {
+                    try {
+                        store_.abort(id);
+#ifdef OS_EXTENSIONS
+                        store_.recovery().forget(id);
+#endif
+                    } catch (...) {
+                        record_terminal(id, "failed");
+                        throw;
+                    }
+                    record_terminal(id, "cancelled");
+                    throw;
                 } catch (...) {
                     if (!queued) admitted.set_exception(std::current_exception());
                     try { store_.abort(id); }
@@ -160,7 +173,7 @@ public:
 #ifdef OS_EXTENSIONS
                     store_.recovery().forget(id);
 #endif
-                    record_failure(id);
+                    record_terminal(id, "failed");
                     throw;
                 }
             }).share();
@@ -170,13 +183,15 @@ public:
             admission.get();
             submit_lock.unlock();
             if (wait) task.get();
+        } catch (const JobCancelled&) {
+            throw;
         } catch (...) {
             try { store_.abort(id); }
             catch (const std::exception& error) { std::cerr << "abort cleanup: " << error.what() << '\n'; }
 #ifdef OS_EXTENSIONS
             store_.recovery().forget(id);
 #endif
-            record_failure(id);
+            record_terminal(id, "failed");
             throw;
         }
         return id;
@@ -207,12 +222,31 @@ public:
         if (store_.owner(id) != user) throw std::runtime_error("permission denied");
     }
 
+    Bytes cancel(const std::string& id, const std::string& user) {
+        // Admission publishes the job before returning its ID. Serialize repeated
+        // cancellations until cleanup has published the final diagnostic state.
+        std::lock_guard<std::mutex> admission(submit_mutex_);
+        authorize(id, user);
+        const bool accepted = scheduler_->cancel(id);
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (accepted) {
+            terminal_changed_.wait(lock, [&] {
+                return jobs_.at(id).state == "cancelled" || jobs_.at(id).state == "failed";
+            });
+        }
+        const auto found = jobs_.find(id);
+        if (found == jobs_.end() || found->second.state != "cancelled")
+            throw std::runtime_error("job cannot be cancelled");
+        const auto json = snapshot(id, found->second, false);
+        return Bytes(json.begin(), json.end());
+    }
+
     Bytes active() {
         std::lock_guard<std::mutex> lock(mutex_);
         std::string json = "{\"jobs\":[";
         bool first = true;
         for (const auto& item : jobs_) {
-            if (item.second.state == "failed") continue;
+            if (item.second.state == "failed" || item.second.state == "cancelled") continue;
             if (!first) json += ',';
             first = false;
             json += snapshot(item.first, item.second, false);
@@ -229,20 +263,21 @@ public:
     }
 
 private:
-    void record_failure(const std::string& id) {
+    void record_terminal(const std::string& id, const char* state) {
         std::lock_guard<std::mutex> lock(mutex_);
         const auto found = jobs_.find(id);
-        if (found == jobs_.end() || found->second.state == "failed") return;
+        if (found == jobs_.end() || found->second.state == "failed" || found->second.state == "cancelled") return;
         auto& job = found->second;
-        job.state = "failed";
+        job.state = state;
+        terminal_changed_.notify_all();
         if (job.events.size() > 64) {
             job.dropped_events = static_cast<unsigned>(job.events.size() - 64);
             job.events.erase(job.events.begin(), job.events.end() - 64);
         }
-        failed_.push_back(id);
-        if (failed_.size() > 16) {
-            jobs_.erase(failed_.front());
-            failed_.pop_front();
+        terminal_history_.push_back(id);
+        if (terminal_history_.size() > 16) {
+            jobs_.erase(terminal_history_.front());
+            terminal_history_.pop_front();
         }
     }
 
@@ -250,7 +285,8 @@ private:
     std::unique_ptr<SharedScheduler> scheduler_;
     std::mutex mutex_;
     std::map<std::string, LiveJob> jobs_;
-    std::deque<std::string> failed_;
+    std::deque<std::string> terminal_history_;
+    std::condition_variable terminal_changed_;
     std::mutex submit_mutex_;
     std::vector<std::shared_future<void>> background_;
 };
@@ -289,6 +325,8 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
             const auto operation = operation_name == "GRAYSCALE" ? Operation::grayscale : Operation::invert;
             const auto id = service.submit(operation, source, high, inject_failure, wait, user);
             reply.assign(id.begin(), id.end());
+        } else if (command.rfind("CANCEL ", 0) == 0) {
+            reply = service.cancel(command.substr(7), user);
         } else if (command.rfind("STATUS ", 0) == 0) {
             service.authorize(command.substr(7), user);
             reply = service.status(command.substr(7));

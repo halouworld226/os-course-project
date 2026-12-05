@@ -6,6 +6,7 @@
 #include "../extensions/recovery/checkpoint.hpp"
 #endif
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <mutex>
@@ -34,6 +35,7 @@ private:
     std::string job_path(const std::string& job_id) const;
     mutable std::mutex mutex_;
     InodeFs disk_;
+    std::int64_t last_job_stamp_ = 0;
 #ifdef OS_EXTENSIONS
     os_ext::Recovery recovery_;
 #endif

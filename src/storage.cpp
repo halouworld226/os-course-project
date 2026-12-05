@@ -23,8 +23,10 @@ std::string JobStore::job_path(const std::string& job_id) const {
 std::string JobStore::create_job(const Bytes& source, const std::string& job_description, const std::string& owner) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (owner != "alice" && owner != "bob" && owner != "admin") throw std::runtime_error("unknown job owner");
-    const auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+    const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
+    // A cancelled job has no directory, but its ID still names a terminal record.
+    const auto stamp = std::max<std::int64_t>(now, last_job_stamp_ + 1);
     for (unsigned sequence = 0; sequence < 1000; ++sequence) {
         const auto id = std::to_string(stamp) + '-' + std::to_string(sequence);
         const auto path = job_path(id);
@@ -39,6 +41,7 @@ std::string JobStore::create_job(const Bytes& source, const std::string& job_des
             disk_.remove_tree(path);
             throw;
         }
+        last_job_stamp_ = stamp;
         return id;
     }
     throw std::runtime_error("cannot allocate a job ID");

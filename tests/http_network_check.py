@@ -84,6 +84,24 @@ def main(executable):
                 with website(send, Path(directory) / "fresh-web") as base:
                     admin = client(base, "admin")
                     assert len(json.loads(admin("/api/jobs"))["jobs"]) == 3
+                    alice, bob = client(base, "alice"), client(base, "bob")
+                    ticket = json.loads(alice("/api/jobs", normal))["ticket"]
+                    path = f"/api/jobs/{ticket}"
+                    until(lambda: json.loads(alice(path)), lambda job: bool(job.get("job_id")))
+                    try:
+                        bob(path + "/cancel", b"")
+                    except HTTPError as error:
+                        assert error.code == 404
+                    else:
+                        raise AssertionError("HTTP accepted cross-user cancellation")
+                    assert json.loads(admin(path + "/cancel", b""))["state"] == "cancelled"
+                    assert json.loads(alice(path + "/cancel", b""))["state"] == "cancelled"
+                    try:
+                        alice(path + "/download")
+                    except HTTPError as error:
+                        assert error.code == 409
+                    else:
+                        raise AssertionError("HTTP accepted a cancelled download")
         print("PASS: actual HTTP/TCP, simultaneous users, third high-priority job, admin recovery, exact pixels and fresh-web discovery")
     finally:
         if previous is None:

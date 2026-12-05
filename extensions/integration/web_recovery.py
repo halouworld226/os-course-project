@@ -29,12 +29,16 @@ def with_recovery(base_class):
                         present = {job['job_id'] for job in active + completed}
                     if job_id in present:
                         raise
+                    if record["state"] == "cancelled":
+                        continue  # Successful cancellation removed the inode subtree.
                     missing = True
                     update = {'state': 'unavailable', 'error': 'This job is not available in the current disk image'}
                 with self.lock:
                     current = self.jobs.get(record['ticket'])
                     if not current or current.get('job_id') != job_id:
                         continue
+                    if current['state'] == 'cancelled' and record['state'] != 'cancelled':
+                        continue  # A cancel completed while STATUS was in flight.
                     current.update(update)
                     if missing:
                         current.pop('status', None)

@@ -7,6 +7,11 @@
 
 #include <future>
 #include <memory>
+#include <stdexcept>
+
+struct JobCancelled : std::runtime_error {
+    JobCancelled() : std::runtime_error("job cancelled") {}
+};
 
 using EventCallback = std::function<void(const std::string&)>;
 
@@ -26,6 +31,7 @@ public:
                                         , const os_ext::ResumeState* resume = nullptr
 #endif
                                         );
+    bool cancel(const std::string& job_id);
     bool terminate_worker(unsigned long pid);
     std::vector<unsigned long> busy_pids() const;
     std::string snapshot() const;
