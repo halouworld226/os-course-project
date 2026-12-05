@@ -40,8 +40,6 @@ struct SharedScheduler::State {
     struct Task {
         std::shared_ptr<Job> job;
         unsigned tile_id;
-        std::chrono::steady_clock::time_point queued_at;
-        unsigned long long sequence;
     };
 
     struct BusyWorker {
@@ -67,9 +65,6 @@ struct SharedScheduler::State {
     std::unordered_map<std::string, std::shared_ptr<Job>> active_jobs;
     bool stopping = false;
     bool demo_failure_injected = false;
-    unsigned long long next_sequence = 0;
-    std::chrono::seconds aging_interval{2};
-    unsigned aging_levels = 2;
 
     explicit State(std::filesystem::path path, unsigned count) : executable(std::move(path)) {
         if (count == 0 || count > 16) throw std::runtime_error("worker count must be 1..16");
@@ -121,8 +116,6 @@ struct SharedScheduler::State {
 #endif
     }
     void enqueue(Task task, bool high) {
-        task.queued_at = std::chrono::steady_clock::now();
-        task.sequence = next_sequence++;
 #ifdef OS_EXTENSIONS
         ready.push(std::move(task), high);
 #else
@@ -133,34 +126,13 @@ struct SharedScheduler::State {
 #ifdef OS_EXTENSIONS
         return ready.pop();
 #else
-        // Discrete aging: each full interval promotes one level. A waiting
-        // normal task can eventually outrank newly arriving high-priority work.
-        const auto now = std::chrono::steady_clock::now();
-        auto score = [&](const Task& task) {
-            const unsigned base = task.job->high ? aging_levels : 0;
-            const auto waited = std::chrono::duration_cast<std::chrono::seconds>(now - task.queued_at).count();
-            const unsigned age = static_cast<unsigned>(std::max<std::int64_t>(0, waited) / aging_interval.count());
-            return base + age;
-        };
-        auto best = high_queue.begin();
-        bool found = false;
-        bool best_high = true;
-        auto consider = [&](auto& queue, bool is_high) {
-            for (auto it = queue.begin(); it != queue.end(); ++it) {
-                if (!found || score(*it) > score(*best) ||
-                    (score(*it) == score(*best) && it->sequence < best->sequence)) {
-                    best = it;
-                    found = true;
-                    best_high = is_high;
-                }
-            }
-        };
-        consider(high_queue, true);
-        consider(normal_queue, false);
-        if (!found) throw std::out_of_range("empty scheduler queues");
-        Task result = std::move(*best);
-        if (best_high) high_queue.erase(best);
-        else normal_queue.erase(best);
+        // Course requirement: an idle worker always takes high-priority work
+        // first; queue age must not change the declared priority. Both queues
+        // preserve enqueue order, including tiles requeued after a failure.
+        auto& queue = high_queue.empty() ? normal_queue : high_queue;
+        if (queue.empty()) throw std::out_of_range("empty scheduler queues");
+        Task result = std::move(queue.front());
+        queue.pop_front();
         return result;
 #endif
     }
@@ -379,7 +351,7 @@ std::future<SchedulerResult> SharedScheduler::submit(std::string job_id, Image s
             throw std::runtime_error("duplicate active job ID");
         try {
             for (std::size_t tile = 0; tile < job->tiles.size(); ++tile) {
-                if (!job->committed[tile]) state_->enqueue({job, static_cast<unsigned>(tile), {}, 0}, high);
+                if (!job->committed[tile]) state_->enqueue({job, static_cast<unsigned>(tile)}, high);
             }
         } catch (...) {
             state_->active_jobs.erase(job->id);

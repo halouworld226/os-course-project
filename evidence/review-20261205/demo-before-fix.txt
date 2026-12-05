@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\demo_termination_check.py", line 70, in <module>
+    main(str(Path(sys.argv[1]).resolve()))
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\demo_termination_check.py", line 40, in main
+    assert app.dispatch("POST", path + quote(invalid, safe=""), admin, b"")[0] == 409
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\web.py", line 255, in dispatch
+    return self.response(200, self.demo.terminate(query.get('pid', [''])[0]))
+                              ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'ProcessDemo' object has no attribute 'terminate'

@@ -13,7 +13,7 @@
 | 项目 | 状态 |
 |---|---|
 | 四个真实常驻 worker，多作业共享进程池 | 已实现、已测试 |
-| 普通／高优先级，图块级非抢占，同级 FIFO | 已实现、已测试 |
+| 普通／高优先级，图块级非抢占，同级 FIFO | 默认严格高优先级；普通图块等待时间不会改变其优先级 |
 | 管理员终止、Linux `kill -9`、回收／补进程／重派、唯一提交 | 已实现，真实 Linux TCP 测试通过 |
 | 灰度／反色、边缘图块、最终拼图与逐像素校验 | 已实现、已测试 |
 | 固定容量 inode 镜像、目录／读写／删除／回收、磁盘满清理、正常重开 | 已实现、已测试 |
@@ -191,6 +191,10 @@ git push -u origin feature/scheduler
 | `python3 build.py --test --tcp` | 完整 Linux 构建和真实网络验收 |
 | `python3 tests/acceptance.py build/os_server --tcp --evidence evidence/my-linux-tcp.json` | 真实进程终止／重派／像素与重启，并导出事件 |
 | `python3 tests/http_network_check.py build/os_server` | 真实 HTTP → TCP 后端的多用户流程 |
+| `python3 tests/strict_priority_check.py build/os_server` | 四个 worker 下，普通图块等待超过四秒后新来的高优先级图块仍优先派发 |
+| `python3 tests/demo_termination_check.py build/os_server` | 演示管理员终止接口、PID 校验、真实进程退出／重派和结果像素；使用真实 C++ 管道服务 |
 | `.github/workflows/acceptance.yml` | 推送／PR 的 Linux CI，结果以 Actions 实际记录为准 |
+
+`python3 build.py --test` 运行基础版非网络回归；加 `--tcp` 同时运行四客户端演示及真实 TCP/HTTP 测试。Linux CI 分别运行基础版与扩展版完整套件，新增的扩展 CI 结果以本次提交的 Actions 实际记录为准。
 
 当前边界：固定本机演示账号，16 MiB 帧／文件上限，最多八个在途作业／TCP 请求，每图块最多三次尝试。保证正常重开与逻辑磁盘满清理；服务器异常退出后续算、硬件／掉电恢复、LRU、整盘备份属于尚未承诺的扩展。准确的结果和限制以 checkpoint 为准。

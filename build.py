@@ -61,10 +61,11 @@ def main():
         run([sys.executable, ROOT / "tests/web_smoke.py", server])
         run([sys.executable, ROOT / "tests/session_check.py", server])
         run([sys.executable, ROOT / "tests/cancellation_check.py", server])
+        run([sys.executable, ROOT / "tests/strict_priority_check.py", server])
+        run([sys.executable, ROOT / "tests/demo_termination_check.py", server])
         run([sys.executable, ROOT / "tests/web_smoke.py", server, "--session"])
         run([sys.executable, ROOT / "tests/web_priority_check.py", server])
         run([sys.executable, ROOT / "tests/web_reconcile_check.py", server])
-        run([sys.executable, ROOT / "tests/demo_check.py", server])
         run([sys.executable, ROOT / "tests/catalog_check.py", server])
         run([sys.executable, ROOT / "tests/http_check.py", server])
         run([sys.executable, ROOT / "tests/acceptance.py", server])
@@ -82,6 +83,7 @@ def main():
         else:
             print("Node.js unavailable: optional JavaScript state check not run.", flush=True)
         if args.tcp:
+            run([sys.executable, ROOT / "tests/demo_check.py", server])
             run([sys.executable, ROOT / "tests/smoke.py", server, "--tcp"])
             run([sys.executable, ROOT / "tests/acceptance.py", server, "--tcp"])
             run([sys.executable, ROOT / "tests/http_network_check.py", server])

@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-05",
+  "base_commit": "eb3fe47ffb568cd5102e00c64187bbb07623c20f",
+  "branch": "fix/course-review-1205",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "python": "3.11.5",
+  "base": {
+    "command": "python build.py --test",
+    "result": "passed",
+    "strict_build_targets": 6,
+    "test_entries": 23
+  },
+  "extensions": {
+    "command": "python extensions/tools/build.py --test",
+    "result": "blocked",
+    "passed": [
+      "four strict C++ build targets",
+      "cache checks",
+      "policy checks",
+      "strict_priority_check.py",
+      "demo_termination_check.py"
+    ],
+    "blocked_test": "extensions/tests/config_check.py",
+    "reason": "TCP connection rejected by current sandbox: WinError 10013",
+    "later_tests": "not completed in this run"
+  },
+  "cmake": {
+    "result": "blocked",
+    "reason": "Configured C:/msys64/ucrt64/bin/mingw32-make.exe is not installed; Python build is verified instead"
+  },
+  "linux_and_tcp": "pending WSL or Actions on this fix commit",
+  "source_sha256": {
+    "src/job_scheduler.cpp": "23e55b95e812721066361b9d1c0aedd56b37214e7e8c4d448aa25386b1e315a4",
+    "demo.py": "4313a9142b0bc1c0e1b5e78269c45f454963c942c9d30fdb07c469f117b569be",
+    "build.py": "9195f52aea85d1fd849ff33b5f80af535f47ffd1a9a13dbfc5d2e8fb44282cad",
+    "extensions/tools/build.py": "5ec692a1abf7ce62f92c57d7c673a24283a2facd5ed75c2b11731b8807c74a9e",
+    "tests/strict_priority_check.py": "77817e410e3f36a2b1daac1d7a38103f1e0b1d58455eefe57729feecf058c129",
+    "tests/demo_termination_check.py": "b06233551334ce4c890708f792c3bbc80b44a07a249fc140f00257ece1eafdbb",
+    ".github/workflows/acceptance.yml": "13bf9f2f25a31f553cc5bff4014af4df391604e1f51aee76d4efd8e1d6e8e2bb",
+    "CMakeLists.txt": "f02a18e0d2ad5781bfc8ee3f60cad875b3d2287b2c75468061e3ba746a80960a"
+  },
+  "regression_red": {
+    "strict_priority_check.py": "failed on original server: late high-priority job never dispatched within timeout",
+    "demo_termination_check.py": "failed on original Python source: missing ProcessDemo.terminate"
+  },
+  "regression_green": "both passed on base and extension builds"
+}

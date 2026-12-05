@@ -107,6 +107,16 @@ class ProcessDemo:
                     'failed' if 'failed' in states else 'running'
             return {'state': state, 'jobs': jobs, 'queues': queues}
 
+    def terminate(self, pid):
+        with self.lock:
+            if not self.process or self.process.poll() is not None:
+                raise ValueError('演示服务尚未启动。')
+            if not pid or not pid.isascii() or not pid.isdecimal() or int(pid) == 0:
+                raise ValueError('无效的工作进程 PID。')
+            # The C++ service verifies that this PID is one of its busy workers.
+            # Use the same real KILL/reap/requeue path as ordinary admin requests.
+            return json.loads(self.send('KILL ' + str(int(pid))))
+
     def tile(self, index, tile):
         with self.lock:
             if not 0 <= index < len(self.jobs):

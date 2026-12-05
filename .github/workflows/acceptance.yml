@@ -25,3 +25,16 @@ jobs:
         with:
           name: linux-acceptance-evidence
           path: evidence/
+
+  linux-extensions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Strict extension build and recovery, cache, backup and policy checks
+        run: python3 extensions/tools/build.py --test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-extension-recovery-evidence
+          path: build-extensions/recovery-evidence.json

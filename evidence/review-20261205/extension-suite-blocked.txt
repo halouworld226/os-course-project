@@ -1,0 +1,41 @@
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -DOS_EXTENSIONS -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\server.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\net.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\image.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\worker.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\scheduler.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\job_scheduler.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\storage.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\inode_fs.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\recovery\checkpoint.cpp -lws2_32 -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build-extensions\os_server.exe
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -DOS_EXTENSIONS -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tests\cache_check.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\inode_fs.cpp -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build-extensions\cache_check.exe
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -DOS_EXTENSIONS -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tests\policy_check.cpp -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build-extensions\policy_check.exe
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -DOS_EXTENSIONS -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tests\recovery_fixture.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\recovery\checkpoint.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\inode_fs.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\image.cpp -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build-extensions\recovery_fixture.exe
+Running D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build-extensions\cache_check.exe C:\Users\20135\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{7edd93c1-4873-471b-a6c7-9f449d5dd5a3}\Temp\os-ext-cache-v7_uaod_
+PASS standalone LRU order, payload, replacement, invalidation, bounds, disabled
+PASS InodeFs cold/warm reads, chain sharing, overwrite, reuse, deletion, failed write, concurrent read/write, reopen, LRU, limits, configuration
+Running D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build-extensions\policy_check.exe
+PASS policy orders: priority, global FIFO, round robin, retries, rollback, task boundaries
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\strict_priority_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build-extensions\os_server.exe
+PASS: four workers serve a late high-priority tile before aged normal work, exact pixels
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\demo_termination_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build-extensions\os_server.exe
+PASS: demo admin kill, PID validation, real exit/retry, unique tiles and exact result
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tests\config_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build-extensions\os_server.exe
+Traceback (most recent call last):
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tests\config_check.py", line 40, in <module>
+    run(str(Path(sys.argv[1]).resolve()))
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tests\config_check.py", line 19, in run
+    info = json.loads(server.send('EXTENSIONS'))
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tests\recovery_check.py", line 51, in send
+    return request(self.port, f'AUTH {user} demo123\n{command}', payload)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\client.py", line 82, in request
+    with socket.create_connection(("127.0.0.1", port), timeout=30) as sock:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\py\python\Lib\socket.py", line 851, in create_connection
+    raise exceptions[0]
+  File "D:\py\python\Lib\socket.py", line 836, in create_connection
+    sock.connect(sa)
+PermissionError: [WinError 10013] 以一种访问权限不允许的方式做了一个访问套接字的尝试。
+Traceback (most recent call last):
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tools\build.py", line 84, in <module>
+    main()
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tools\build.py", line 66, in main
+    run([sys.executable, ROOT / 'extensions/tests/config_check.py', server])
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\extensions\tools\build.py", line 37, in run
+    subprocess.run(list(map(str, command)), cwd=ROOT, check=True, timeout=timeout)
+  File "D:\py\python\Lib\subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['D:\\py\\python\\python.exe', 'D:\\codex\\2026-11-26\\new-chat-3\\os-course-project-fixed\\extensions\\tests\\config_check.py', 'D:\\codex\\2026-11-26\\new-chat-3\\os-course-project-fixed\\build-extensions\\os_server.exe']' returned non-zero exit status 1.

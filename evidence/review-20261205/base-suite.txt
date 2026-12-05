@@ -1,0 +1,94 @@
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\server.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\net.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\storage.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\inode_fs.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\scheduler.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\job_scheduler.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\image.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\worker.cpp -lws2_32 -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\smoke.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe --stdio
+PASS: stdio grayscale and invert, six tiles each, pixel equality, malformed upload rejected, temporary storage reopened; server/worker PID pairs: [(35236, 36468), (9844, 27432)]
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\protocol_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: 10 boundary image jobs, comments/CRLF, both operations, oversized/truncated frames, invalid paths
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\scheduler_check.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\scheduler.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\image.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\worker.cpp -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\scheduler_check.exe
+Running D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\scheduler_check.exe
+PASS operation=1 injected=0 tiles=6 worker_pids=4
+PASS operation=1 injected=1 tiles=6 worker_pids=5
+PASS operation=2 injected=0 tiles=6 worker_pids=4
+PASS operation=2 injected=1 tiles=6 worker_pids=4
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\shared_scheduler_check.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\job_scheduler.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\image.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\worker.cpp -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\shared_scheduler_check.exe
+Running D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\shared_scheduler_check.exe
+PASS shared pool: normal/high FIFO dispatch, recovery at original priority, two exact images, storage failure propagation, subsequent job completion, and admin busy-worker termination
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\worker_handle_check.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\image.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\worker.cpp -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\worker_handle_check.exe
+Running D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\worker_handle_check.exe
+PASS: active worker does not inherit unrelated exclusive file handle; pipe processing succeeds
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\net_reply_check.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\net.cpp -lws2_32 -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\net_reply_check.exe
+Running D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\net_reply_check.exe
+PASS: overload peer reset is isolated and subsequent rejection reply succeeds
+Running C:\msys64\ucrt64\bin\g++.EXE -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\storage_check.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\storage.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\inode_fs.cpp D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\src\image.cpp -o D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\storage_check.exe
+Running D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\storage_check.exe C:\Users\20135\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{ad373f8f-fbc3-4cc9-adf8-39c0f55f6424}\Temp\os-storage-check-c8ubzaul
+PASS: inode directories, block allocation/reclamation, disk-full rollback, image lock, concurrent writes, reopen, job commit marker, failed-job cleanup
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\web_smoke.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: web route dispatch, demo sessions, C++ permission checks, real grayscale/invert, BMP previews, manifest reopen
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\session_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: persistent real service, concurrent normal/high jobs, live queues, admin kill, recovery, unique commits, exact pixels, inode reopen
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\cancellation_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: cancellation, permissions, cleanup, late results, publication race and reopen
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\strict_priority_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: four workers serve a late high-priority tile before aged normal work, exact pixels
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\demo_termination_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: demo admin kill, PID validation, real exit/retry, unique tiles and exact result
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\web_smoke.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe --session
+PASS: web route dispatch, demo sessions, C++ permission checks, real grayscale/invert, BMP previews, manifest reopen
+PASS: persistent ENQUEUE/STATUS, actual ready queues, admin busy-worker termination, exit/requeue recovery, tile preview
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\web_priority_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: third high-priority web job completes while two normal jobs remain
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\web_reconcile_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: atomic job binding/catalog deduplication and transient status-overload recovery
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\catalog_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: persistent C++ catalog, owner filtering and web discovery without web-jobs.json
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\http_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+127.0.0.1 - - [05/Dec/2026 15:53:17] "GET /api/jobs HTTP/1.0" 401 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "POST /api/login HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "POST /api/login HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "POST /api/login HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "POST /api/login HTTP/1.0" 400 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "POST /api/jobs HTTP/1.0" 413 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "POST /api/jobs HTTP/1.0" 400 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "GET /tile-state.js HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "POST /api/jobs?operation=invert HTTP/1.0" 202 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:17] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee/download HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/jobs/bf57712a6d5005d3f38d85ee/download HTTP/1.0" 404 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "POST /api/workers/1/terminate HTTP/1.0" 403 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "POST /api/logout HTTP/1.0" 200 -
+127.0.0.1 - - [05/Dec/2026 15:53:18] "GET /api/me HTTP/1.0" 401 -
+PASS: HTTP parser, headers/cookies, malformed/truncated/oversized requests, upload/download and authorization
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\acceptance.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: two simultaneous clients, four real workers, priority, administrator kill, external OS kill, unique commits, serial pixels, ownership, restart via session
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\client_wait_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: legal synchronous job longer than 15 seconds completes and exports exact pixels
+Running D:\py\python\python.exe D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\disk_full_check.py D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\build\os_server.exe
+PASS: 3 maximum images, real disk full, bounded failure history, rollback, subsequent job and reopen
+Running C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1204-861-0_26.1204.861.0_x64__3k8sg7r9htsxt\dependencies\node\bin\node.EXE D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\demo_launcher_check.js
+PASS: exactly four reusable windows, one submission, failure cleanup, observer cannot spawn children
+Running C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1204-861-0_26.1204.861.0_x64__3k8sg7r9htsxt\dependencies\node\bin\node.EXE D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\tile_state_check.js
+PASS: all tile bounds, waiting/running/complete states and retry identity
+Running C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1204-861-0_26.1204.861.0_x64__3k8sg7r9htsxt\dependencies\node\bin\node.EXE D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\tile_loader_check.js
+PASS: bounded tile loads, failure recovery and queued-request cancellation
+Build and requested checks completed.

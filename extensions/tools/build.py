@@ -61,6 +61,8 @@ def main():
         with tempfile.TemporaryDirectory(prefix='os-ext-cache-') as directory:
             run([cache, directory])
         run([policy])
+        run([sys.executable, ROOT / 'tests/strict_priority_check.py', server])
+        run([sys.executable, ROOT / 'tests/demo_termination_check.py', server])
         run([sys.executable, ROOT / 'extensions/tests/config_check.py', server])
         run([sys.executable, ROOT / 'extensions/tests/recovery_boundaries.py', server, fixture])
         run([sys.executable, ROOT / 'extensions/tests/recovery_pressure.py', server, fixture])

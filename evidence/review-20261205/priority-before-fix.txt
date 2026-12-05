@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\strict_priority_check.py", line 58, in <module>
+    main(str(Path(sys.argv[1]).resolve()))
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\strict_priority_check.py", line 34, in main
+    first = until(lambda: json.loads(send("STATUS " + high_id)),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\codex\2026-11-26\new-chat-3\os-course-project-fixed\tests\acceptance.py", line 33, in until
+    raise AssertionError(f"Timed out waiting for acceptance condition: {value}")
+AssertionError: Timed out waiting for acceptance condition: {'job_id': '1796456943055-0', 'operation': 'invert', 'priority': 'high', 'state': 'queued', 'width': 1, 'height': 1, 'tile_total': 1, 'tile_complete': 0, 'events_truncated': False, 'events': []}

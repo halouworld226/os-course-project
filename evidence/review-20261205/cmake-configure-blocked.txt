@@ -1,0 +1,29 @@
+-- The CXX compiler identification is GNU 16.1.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - failed
+-- Check for working CXX compiler: C:/msys64/ucrt64/bin/g++.exe
+-- Check for working CXX compiler: C:/msys64/ucrt64/bin/g++.exe - broken
+CMake Error at D:/Cmake/share/cmake-4.0/Modules/CMakeTestCXXCompiler.cmake:73 (message):
+  The C++ compiler
+
+    "C:/msys64/ucrt64/bin/g++.exe"
+
+  is not able to compile a simple test program.
+
+  It fails with the following output:
+
+    Change Dir: 'D:/codex/2026-11-26/new-chat-3/work/review-1205/cmake-fixed/CMakeFiles/CMakeScratch/TryCompile-csnrn7'
+    
+    Run Build Command(s): D:/Cmake/bin/cmake.exe -E env VERBOSE=1 C:/msys64/ucrt64/bin/mingw32-make.exe -f Makefile cmTC_0092f/fast
+    no such file or directory
+    
+    
+
+
+
+  CMake will not be able to correctly generate this project.
+Call Stack (most recent call first):
+  CMakeLists.txt:2 (project)
+
+
+-- Configuring incomplete, errors occurred!
