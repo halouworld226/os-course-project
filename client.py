@@ -124,6 +124,8 @@ def main():
     submit.add_argument("--operation", choices=("grayscale", "invert"), default="grayscale")
     submit.add_argument("--fault-once", action="store_true", help="terminate one owned worker and retry its tile")
     submit.add_argument("--priority", choices=("normal", "high"), default="normal")
+    submit.add_argument("--enqueue", action="store_true", help="return the TCP job ID immediately")
+    commands.add_parser("cancel").add_argument("job_id")
     commands.add_parser("status").add_argument("job_id")
     download = commands.add_parser("download")
     download.add_argument("job_id")
@@ -142,12 +144,15 @@ def main():
         elif args.action == "submit":
             with args.input.open("rb") as source:
                 image = source.read(MAX_FRAME + 1)
-            command = f"SUBMIT {args.operation.upper()}" + (" FAULT" if args.fault_once else "")
+            if args.enqueue and args.local:
+                parser.error("--enqueue requires the persistent TCP service")
+            verb = "ENQUEUE" if args.enqueue else "SUBMIT"
+            command = f"{verb} {args.operation.upper()}" + (" FAULT" if args.fault_once else "")
             if args.priority == "high":
                 command += " HIGH"
             print(send(command, image).decode("ascii"))
-        elif args.action == "status":
-            status = send(f"STATUS {args.job_id}")
+        elif args.action in ("status", "cancel"):
+            status = send(f"{args.action.upper()} {args.job_id}")
             print(json.dumps(json.loads(status), indent=2))
         else:
             args.output.write_bytes(send(f"GET {args.job_id}"))

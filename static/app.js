@@ -22,7 +22,7 @@ function tileImage(ticket, tileId) {
   const key = `${ticket}/${tileId}`;
   // Terminal failures reclaim their on-disk tiles. Keep already cached
   // pixels, but never keep retrying files that no longer exist.
-  if (currentJob?.state === 'failed') return tileImages.get(key)?.image || null;
+  if (['failed', 'cancelled'].includes(currentJob?.state)) return tileImages.get(key)?.image || null;
   let entry = tileImages.get(key);
   if (!entry) {
     entry = {image: null, pending: false, retryAt: 0};
@@ -45,7 +45,7 @@ function tileImage(ticket, tileId) {
 }
 
 const eventNames = {tile_dispatched:'派发', tile_committed:'已提交', worker_exit:'进程退出', tile_requeued:'重新入队'};
-const stateNames = {processing:'提交中', queued:'等待调度', running:'处理中', complete:'已完成', failed:'失败'};
+const stateNames = {processing:'提交中', queued:'等待调度', running:'处理中', complete:'已完成', failed:'失败', cancelled:'已取消'};
 const operationNames = {grayscale:'灰度化', invert:'反色'};
 
 function message(text) {
@@ -82,6 +82,7 @@ function showUser(user) {
   $('#heatmap').replaceChildren();
   $('#download').hidden = true;
   $('#download').removeAttribute('href');
+  $('#cancel-job').hidden = true;
   $('#processing').hidden = true;
   $('#empty').hidden = false;
   $('#result-title').textContent = '选择一个作业';
@@ -221,17 +222,35 @@ function selectJob(ticket) {
   refresh().catch(error => message(error.message));
 }
 
+$('#cancel-job').onclick = async () => {
+  const job = currentJob;
+  const user = currentUser;
+  if (!job || !window.confirm('取消此作业并清理它的图块？')) return;
+  $('#cancel-job').disabled = true;
+  try {
+    const updated = await api('/api/jobs/' + job.ticket + '/cancel', {method: 'POST'});
+    if (currentUser === user && currentTicket === job.ticket) renderJob(updated);
+  } catch (error) {
+    if (currentUser === user) message(error.message);
+  } finally {
+    $('#cancel-job').disabled = false;
+    if (currentUser === user) refresh().catch(error => message(error.message));
+  }
+};
+
 function renderJob(job) {
   const changed = !currentJob || currentJob.state !== job.state || currentJob.ticket !== job.ticket || currentJob.status?.events?.length !== job.status?.events?.length;
-  if (job.state === 'failed' && currentJob?.state !== 'failed') makeImageQueue();
+  if (['failed', 'cancelled'].includes(job.state) && currentJob?.state !== job.state) makeImageQueue();
   currentJob = job;
   $('#result-title').textContent = `${operationNames[job.operation]} · ${stateNames[job.state] || job.state}`;
   const status = job.status;
   $('#job-details').textContent = job.error || (status ? `${job.owner} · ${job.job_id} · ${status.tile_complete}/${status.tile_total} 块已提交` : `${job.owner} · 提交处理中`);
   $('#processing').hidden = !['processing','queued','running'].includes(job.state);
   $('#empty').hidden = ['processing','queued','running','complete'].includes(job.state);
-  $('#preview-wrap').hidden = !status;
-  $('#heatmap-panel').hidden = !status;
+  $('#cancel-job').hidden = !job.job_id || !['queued', 'running'].includes(job.state);
+  $('#empty').textContent = job.state === 'cancelled' ? '作业已取消，临时文件已清理。' : '上传图片，或从左侧选择已完成的作业。';
+  $('#preview-wrap').hidden = !status || job.state === 'cancelled';
+  $('#heatmap-panel').hidden = !status || job.state === 'cancelled';
   $('#download').hidden = job.state !== 'complete';
   if (!changed) return;
   const select = $('#tile-select');
@@ -359,7 +378,7 @@ function renderTimeline() {
   const events = currentJob?.status?.events || [];
   const controls = $('#worker-controls');
   controls.replaceChildren();
-  if (currentUser?.role === 'admin') {
+  if (currentUser?.role === 'admin' && ['queued', 'running'].includes(currentJob?.state)) {
     const busy = events.filter(event => event.event === 'tile_dispatched' && !events.some(end =>
       end.worker_pid === event.worker_pid && end.tile_id === event.tile_id && end.attempt_id === event.attempt_id && ['tile_committed','worker_exit'].includes(end.event)));
     [...new Set(busy.map(event => event.worker_pid))].forEach(pid => {

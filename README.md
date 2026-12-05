@@ -114,6 +114,22 @@ python3 web.py --server ./build/os_server --data "$HOME/.local/share/os-course-p
 
 更完整步骤见 [DEMO.md](docs/guides/DEMO.md)。网页截图是现场证据；自动 HTTP 通过不等于已经人工确认页面布局。
 
+### 作业取消与安全清理
+
+基础版与扩展版都支持取消已接收的排队中、运行中作业。登录网页后，在作业详情点击 **取消作业**。普通用户可取消自己的作业，管理员可取消任意用户的作业。
+
+演示时开启上文的每块处理延时，提交两张图片，等第一张出现已提交图块后取消它。观察该作业从等待队列消失，详情显示“已取消”；另一张图继续处理并可下载。已经派发的块允许算完，返回值会被丢弃。服务端确认取消前会回收该作业的源图、已保存图块和恢复检查点占用的 inode 与数据块。最后一个图块已提交并进入成品发布阶段时，取消会被拒绝。
+
+TCP 命令行也支持这个流程。第一条命令立即返回作业 ID，将下面的 JOB_ID 替换为该值。
+
+```bash
+python client.py --user alice submit samples/normal.ppm --enqueue
+python client.py --user alice cancel JOB_ID
+python client.py --user alice status JOB_ID
+```
+
+网页会保存取消记录；C++ 服务在本次运行中保留最近 16 个失败或已取消作业的诊断信息。重启后已确认取消的作业不会被续算。运行 `python tests/cancellation_check.py build/os_server --tcp` 可复测权限、空间回收、最后一块与取消竞争、重开镜像等行为（Windows 使用对应的 .exe 路径）。
+
 ## 4. 四人分工与接力产出
 
 以下为模块认领建议，具体负责人在组内确认，记录真实贡献。
