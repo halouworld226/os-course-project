@@ -23,6 +23,7 @@ public:
     void abort(const std::string& job_id);
     Bytes status(const std::string& job_id) const;
     Bytes download(const std::string& job_id) const;
+    Bytes source(const std::string& job_id) const;
     Bytes tile(const std::string& job_id, unsigned tile_id) const;
     std::string owner(const std::string& job_id) const;
     std::vector<std::pair<std::string, std::string>> completed_jobs(const std::string& user) const;

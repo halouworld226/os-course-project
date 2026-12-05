@@ -90,6 +90,13 @@ Bytes JobStore::download(const std::string& job_id) const {
     return disk_.read(path + "/result.ppm");
 }
 
+Bytes JobStore::source(const std::string& job_id) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto path = job_path(job_id);
+    if (!disk_.exists(path + "/status.json")) throw std::runtime_error("job is unknown or incomplete");
+    return disk_.read(path + "/source.ppm");
+}
+
 Bytes JobStore::tile(const std::string& job_id, unsigned tile_id) const {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto path = job_path(job_id);

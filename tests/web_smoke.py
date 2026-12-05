@@ -88,12 +88,19 @@ def main(executable, persistent=False):
                     raise AssertionError("C++ backend accepted an unauthorized command")
             assert json.loads(app.dispatch("GET", "/api/jobs", bob, b"")[2])["jobs"] == []
             assert len(json.loads(app.dispatch("GET", "/api/jobs", admin, b"")[2])["jobs"]) == 2
+            inodes = json.loads(app.dispatch("GET", "/api/inodes", admin, b"")[2])
+            assert inodes["data_blocks"] > 0 and inodes["bank_bytes"] > 0
+            assert any(entry["name"] == "source.ppm" and entry["blocks"] > 0 for entry in inodes["inodes"])
             for ticket in tickets:
                 assert app.dispatch("GET", f"/api/jobs/{ticket}", bob, b"")[0] == 404
                 assert app.dispatch("GET", f"/api/jobs/{ticket}/download", bob, b"")[0] == 404
+                assert app.dispatch("GET", f"/api/jobs/{ticket}/source", bob, b"")[0] == 404
                 status, headers, bmp = app.dispatch("GET", f"/api/jobs/{ticket}/preview", admin, b"")
                 assert status == 200 and headers["Content-Type"] == "image/bmp"
                 assert bmp[:2] == b"BM" and struct.unpack_from("<ii", bmp, 18) == (130, 67)
+                status, headers, original = app.dispatch("GET", f"/api/jobs/{ticket}/source", alice, b"")
+                assert status == 200 and headers["Content-Type"] == "image/bmp"
+                assert original == ppm_to_bmp(sample_ppm())
                 status, _, ppm = app.dispatch("GET", f"/api/jobs/{ticket}/download", alice, b"")
                 assert status == 200 and ppm_to_bmp(ppm) == bmp
                 if persistent:

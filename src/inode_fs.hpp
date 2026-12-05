@@ -27,6 +27,8 @@ public:
     struct InodeEntry {
         unsigned id, kind, parent;
         std::uint64_t size;
+        unsigned blocks;
+        std::string name;
     };
 
     explicit InodeFs(const std::filesystem::path& image,
