@@ -104,7 +104,7 @@ class WebApp:
         # Read-only requests may be retried after a transient busy response or
         # transport error. Never repeat ENQUEUE/SUBMIT/KILL after an ambiguous
         # disconnect: those requests have side effects.
-        idempotent = command.split(" ", 1)[0] in {"STATUS", "LIST", "GET", "TILE", "ACTIVE", "QUEUES", "INODES"}
+        idempotent = command.split(" ", 1)[0] in {"STATUS", "LIST", "GET", "SOURCE", "TILE", "ACTIVE", "QUEUES", "INODES"}
         for attempt in range(3):
             try:
                 with self.backend_lock if self.serialize_backend else nullcontext():
@@ -366,11 +366,13 @@ class WebApp:
                     return self.response(200, ppm_to_bmp(tile), "image/bmp")
                 except (KeyError, OSError, ValueError) as error:
                     return self.response(409, {"error": str(error)})
-            if len(pieces) == 5 and pieces[4] in ("preview", "download"):
+            if len(pieces) == 5 and pieces[4] in ("preview", "download", "source"):
                 if job["state"] != "complete":
                     return self.response(409, {"error": "The C++ service has not completed this job"})
                 try:
-                    image = self.send(f"GET {job['job_id']}", username=username)
+                    image = self.send(f"{'SOURCE' if pieces[4] == 'source' else 'GET'} {job['job_id']}", username=username)
+                    if pieces[4] == "source":
+                        return self.response(200, ppm_to_bmp(image), "image/bmp")
                     if pieces[4] == "preview":
                         return self.response(200, ppm_to_bmp(image), "image/bmp")
                     return self.response(200, image, "image/x-portable-pixmap", {

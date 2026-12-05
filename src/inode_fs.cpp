@@ -549,7 +549,8 @@ std::vector<InodeFs::InodeEntry> InodeFs::inode_entries() const {
     std::vector<InodeEntry> result;
     for (unsigned id = 0; id < state.meta.inodes.size(); ++id) {
         const auto& inode = state.meta.inodes[id];
-        if (inode.kind) result.push_back({id, inode.kind, inode.parent, inode.size});
+        if (inode.kind) result.push_back({id, inode.kind, inode.parent, inode.size,
+                                          static_cast<unsigned>((inode.size + payload_size - 1) / payload_size), inode.name});
     }
     return result;
 }

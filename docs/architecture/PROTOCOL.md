@@ -10,10 +10,12 @@ TCP requires `AUTH username password\n` before the command. Preconfigured users 
 | `ENQUEUE GRAYSCALE...` / `ENQUEUE INVERT...` | P6 PPM | Job ID after admission; poll STATUS |
 | `STATUS job-id` | None | JSON: state, operation, priority, dimensions, unique completion count, attempt events |
 | `GET job-id` | None | Persisted final P6 PPM, only after completion marker |
+| `SOURCE job-id` | None | Original P6 PPM, only after completion marker; owner or admin |
 | `TILE job-id tile-id` | None | P6 PPM for a committed tile |
 | `LIST` | None | Committed job IDs and owners, filtered by authenticated user |
 | `ACTIVE` | None | Admin-only currently queued/running jobs |
 | `QUEUES` | None | Admin-only ordered high/normal tile queues and currently busy workers |
+| `INODES` | None | Admin-only disk layout, inode and data-block counts, and allocated entries with names, sizes and block counts |
 | `CANCEL job-id` | None | Owner or admin. Returns the cancelled STATUS snapshot after subtree cleanup. Repeating within terminal history returns the same snapshot. Completed, publishing, failed and unknown jobs return ERR. |
 | `KILL pid` | None | Admin-only termination of a busy worker belonging to this server |
 

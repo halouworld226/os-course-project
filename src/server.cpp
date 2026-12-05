@@ -24,6 +24,17 @@
 
 namespace {
 
+std::string json_string(const std::string& value) {
+    constexpr char hex[] = "0123456789abcdef";
+    std::string result = "\"";
+    for (const unsigned char c : value) {
+        if (c == '"' || c == '\\') { result += '\\'; result += static_cast<char>(c); }
+        else if (c < 0x20) { result += "\\u00"; result += hex[c >> 4]; result += hex[c & 15]; }
+        else result += static_cast<char>(c);
+    }
+    return result + '"';
+}
+
 struct LiveJob {
     std::string operation;
     std::string priority;
@@ -333,6 +344,9 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
         } else if (command.rfind("GET ", 0) == 0) {
             service.authorize(command.substr(4), user);
             reply = store.download(command.substr(4));
+        } else if (command.rfind("SOURCE ", 0) == 0) {
+            service.authorize(command.substr(7), user);
+            reply = store.source(command.substr(7));
         } else if (command == "LIST") {
             std::string json = "{\"jobs\":[";
             bool first = true;
@@ -365,14 +379,18 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
             if (user != "admin") throw std::runtime_error("administrator required");
             const auto stats = store.filesystem().statistics();
             const auto entries = store.filesystem().inode_entries();
+            const auto bank_bytes = ((16 + (stats.data_blocks + 7) / 8 + 8192 * 96 + 4095) / 4096) * 4096;
             std::ostringstream json;
             json << "{\"capacity\":" << stats.capacity << ",\"used\":" << stats.used_inodes
-                 << ",\"total\":8192,\"free_blocks\":" << stats.free_blocks << ",\"inodes\":[";
+                 << ",\"total\":8192,\"free_blocks\":" << stats.free_blocks
+                 << ",\"data_blocks\":" << stats.data_blocks << ",\"block_bytes\":4096"
+                 << ",\"super_bytes\":4096,\"bank_bytes\":" << bank_bytes << ",\"inodes\":[";
             for (std::size_t i = 0; i < entries.size(); ++i) {
                 if (i) json << ',';
                 const auto& entry = entries[i];
                 json << "{\"id\":" << entry.id << ",\"kind\":" << entry.kind
-                     << ",\"parent\":" << entry.parent << ",\"size\":" << entry.size << '}';
+                     << ",\"parent\":" << entry.parent << ",\"size\":" << entry.size
+                     << ",\"blocks\":" << entry.blocks << ",\"name\":" << json_string(entry.name) << '}';
             }
             json << "]}";
             const auto value = json.str();
