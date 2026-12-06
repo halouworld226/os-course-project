@@ -81,6 +81,7 @@ class WebApp:
         # second, priority-blind queue.
         self.executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="image-submit")
         self.sessions = {}
+        self.demo_clients = {}
         self.demo = None
         self.manifest = Path(data_directory).resolve() / "web-jobs.json"
         self.manifest.parent.mkdir(parents=True, exist_ok=True)
@@ -197,13 +198,11 @@ class WebApp:
     def dispatch(self, method, target, headers, body):
         path = urlsplit(target).path
         query = parse_qs(urlsplit(target).query)
-        if method == "GET" and path == '/demo.html':
+        if method == "GET" and path in ('/demo.html', '/worker.html'):
             return self.response(302, b'', 'text/plain', {'Location': '/'})
-        if method == "GET" and path in ("/", "/worker.html", "/demo-launcher.js", "/demo.js", "/app.js", "/tile-state.js", "/tile-loader.js", "/style.css", "/vendor/bootstrap/bootstrap.min.css", "/vendor/bootstrap/bootstrap.bundle.min.js"):
+        if method == "GET" and path in ("/", "/demo-launcher.js", "/app.js", "/tile-state.js", "/tile-loader.js", "/style.css", "/vendor/bootstrap/bootstrap.min.css", "/vendor/bootstrap/bootstrap.bundle.min.js"):
             filename, mime = {"/": ("index.html", "text/html; charset=utf-8"),
-                              "/worker.html": ("demo.html", "text/html; charset=utf-8"),
                               "/demo-launcher.js": ("demo-launcher.js", "text/javascript; charset=utf-8"),
-                              "/demo.js": ("demo.js", "text/javascript; charset=utf-8"),
                               "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                               "/tile-state.js": ("tile-state.js", "text/javascript; charset=utf-8"),
                               "/tile-loader.js": ("tile-loader.js", "text/javascript; charset=utf-8"),
@@ -227,6 +226,78 @@ class WebApp:
                 "Set-Cookie": f"os_session={session}; HttpOnly; SameSite=Strict; Path=/"})
 
         username = self.authenticated(headers)
+        demo_token = headers.get('X-Demo-Token') or query.get('demo_token', [''])[0]
+        demo_client = self.demo_clients.get(demo_token) if demo_token else None
+        if demo_client and (not self.demo or self.demo.run_id != demo_client[1]):
+            demo_client = None
+        if method == 'POST' and path == '/api/demo/client-login':
+            if username != 'admin' or not self.demo:
+                return self.response(403, {'error': '需要管理员启动演示。'})
+            try:
+                slot = int(query.get('slot', ['-1'])[0])
+            except ValueError:
+                slot = -1
+            if slot not in range(4) or len(self.demo.jobs) != 4:
+                return self.response(409, {'error': '等待四个客户端作业启动。'})
+            if query.get('run', [''])[0] != self.demo.run_id:
+                return self.response(409, {'error': '等待本轮演示启动。'})
+            try:
+                credentials = json.loads(body)
+            except (ValueError, TypeError):
+                credentials = {}
+            if (credentials.get('username') != self.demo.jobs[slot]['user'] or
+                    not secrets.compare_digest(credentials.get('password', ''), PASSWORD)):
+                return self.response(401, {'error': '测试账号或密码错误。'})
+            token = secrets.token_urlsafe(32)
+            self.demo_clients[token] = (slot, self.demo.run_id)
+            return self.response(200, {'token': token, 'username': self.demo.jobs[slot]['user'], 'role': 'user'})
+        if demo_token and not demo_client:
+            return self.response(401, {'error': '演示会话已结束。'})
+        if demo_client:
+            slot = demo_client[0]
+            if method == 'GET' and path == '/api/me':
+                return self.response(200, {'username': self.demo.jobs[slot]['user'], 'role': 'user'})
+            if method == 'GET' and path == '/api/demo/source':
+                source = self.demo.jobs[slot]['source']
+                if source is None:
+                    return self.response(409, {'error': '图片已提交。'})
+                return self.response(200, source, 'image/x-portable-pixmap')
+            if method == 'POST' and path == '/api/jobs':
+                try:
+                    job_id = self.demo.submit(slot, body)
+                    return self.response(202, {'ticket': f'demo-{slot}', 'job_id': job_id})
+                except (OSError, ValueError) as error:
+                    return self.response(409, {'error': str(error)})
+            if method == 'GET' and path.startswith('/api/jobs'):
+                snapshot = self.demo.snapshot()
+                if slot >= len(snapshot['jobs']):
+                    return self.response(409, {'error': '演示作业尚未就绪。'})
+                record = snapshot['jobs'][slot]
+                status = record['status']
+                ticket = f'demo-{slot}'
+                if status is None:
+                    if path == '/api/jobs':
+                        return self.response(200, {'jobs': []})
+                    return self.response(404, {'error': '作业尚未提交。'})
+                job = {'ticket': ticket, 'job_id': status['job_id'], 'owner': record['user'],
+                       'operation': status['operation'], 'priority': status['priority'],
+                       'state': status['state'], 'status': status, 'fault_requested': True}
+                if path == '/api/jobs':
+                    return self.response(200, {'jobs': [job]})
+                if path == f'/api/jobs/{ticket}':
+                    return self.response(200, job)
+                if path == f'/api/jobs/{ticket}/preview' and status['state'] == 'complete':
+                    return self.response(200, ppm_to_bmp(self.demo.download(slot)), 'image/bmp')
+                if path == f'/api/jobs/{ticket}/download' and status['state'] == 'complete':
+                    return self.response(200, self.demo.download(slot), 'image/x-portable-pixmap',
+                                         {'Content-Disposition': 'attachment; filename="demo-result.ppm"'})
+                prefix = f'/api/jobs/{ticket}/tiles/'
+                if path.startswith(prefix) and path[len(prefix):].isdecimal():
+                    try:
+                        return self.response(200, ppm_to_bmp(self.demo.tile(slot, path[len(prefix):])), 'image/bmp')
+                    except (OSError, ValueError) as error:
+                        return self.response(409, {'error': str(error)})
+            return self.response(403, {'error': '演示客户端仅能查看本次作业。'})
         if not username:
             return self.response(401, {"error": "Sign in to continue"})
         if path.startswith('/api/demo'):

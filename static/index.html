@@ -23,7 +23,7 @@
       <div class="intro"><div><h1>图像处理与执行记录 <span class="info-tip" tabindex="0" title="显示 C++ 服务返回的结果、PID 与每次处理尝试。">i</span></h1></div><a class="button secondary" href="/api/sample" download>下载示例 PPM</a></div>
       <div class="layout">
         <aside>
-          <section class="panel"><h2>提交作业</h2><form id="submit-form">
+          <section id="submit-panel" class="panel"><h2>提交作业</h2><form id="submit-form">
             <label>原图（可多选） <span class="info-tip" tabindex="0" title="一次最多选择 8 张 P6 PPM 图片；每张最大 16 MiB，宽高不超过 2048 像素。">i</span><input name="image" type="file" accept=".ppm,image/x-portable-pixmap" multiple required></label>
             <label>处理操作<select name="operation"><option value="grayscale">灰度化</option><option value="invert">反色</option></select></label>
             <label>优先级<select name="priority"><option value="normal">普通</option><option value="high">高</option></select></label>
@@ -41,6 +41,9 @@
             <div id="heatmap-panel" hidden><h3>进程运行热力图 <span class="info-tip" tabindex="0" title="每格是一块图像；颜色区分 PID，深色表示处理耗时较长。悬停图块查看细节。">i</span></h3><div id="heatmap" aria-label="图块处理耗时热力图"></div><div id="heatmap-legend" hidden></div></div>
             <div id="empty" class="empty">上传图片，或从左侧选择已完成的作业。</div>
           </section>
+          <section id="inodes-panel" class="panel" hidden><div class="section-title"><h2>inode 使用情况 <span class="info-tip" tabindex="0" title="展示当前磁盘镜像的 inode 分配。浅灰为空闲，蓝绿为文件，深蓝为目录；悬停色块查看编号、类型、父目录和文件大小。">i</span></h2><span id="inode-summary" class="small muted"></span></div><canvas id="inode-map" width="1024" height="192" aria-label="inode 分配图"></canvas></section>
+          <section class="panel"><div class="section-title"><h2>工作进程时间线 <span class="info-tip" tabindex="0" title="根据派发和结束事件绘制各 PID 的图块执行时段。">i</span></h2></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
+          <section class="panel"><div class="section-title"><h2>图块尝试历史</h2><select id="tile-select" aria-label="选择图块"><option value="">全部图块</option></select></div><div class="table-scroll history-scroll"><table><thead><tr><th>图块</th><th>尝试</th><th>PID</th><th>事件</th><th>时间</th></tr></thead><tbody id="history"></tbody></table></div></section>
           <section id="demo-panel" class="panel" hidden>
             <div class="section-title"><h2>多客户端并发测试</h2></div>
             <div class="demo-fields">
@@ -52,9 +55,6 @@
               <div class="demo-action"><button id="demo-start">启动多客户端</button><p id="demo-message" role="status"></p></div>
             </div>
           </section>
-          <section id="inodes-panel" class="panel" hidden><div class="section-title"><h2>inode 使用情况 <span class="info-tip" tabindex="0" title="展示当前磁盘镜像的 inode 分配。浅灰为空闲，蓝绿为文件，深蓝为目录；悬停色块查看编号、类型、父目录和文件大小。">i</span></h2><span id="inode-summary" class="small muted"></span></div><canvas id="inode-map" width="1024" height="192" aria-label="inode 分配图"></canvas></section>
-          <section class="panel"><div class="section-title"><h2>工作进程时间线 <span class="info-tip" tabindex="0" title="根据派发和结束事件绘制各 PID 的图块执行时段。">i</span></h2></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
-          <section class="panel"><div class="section-title"><h2>图块尝试历史</h2><select id="tile-select" aria-label="选择图块"><option value="">全部图块</option></select></div><div class="table-scroll history-scroll"><table><thead><tr><th>图块</th><th>尝试</th><th>PID</th><th>事件</th><th>时间</th></tr></thead><tbody id="history"></tbody></table></div></section>
         </div>
       </div>
     </div>

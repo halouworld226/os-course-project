@@ -23,17 +23,19 @@
     starting = true;
     button.disabled = true;
     const message = document.getElementById('demo-message');
-    let admitted = false;
-    message.textContent = '正在启动独立演示服务并打开四个客户端监视窗口…';
+    message.textContent = '正在启动演示服务并打开四个客户端窗口…';
     try {
       const width = Math.floor(screen.availWidth / 2);
       const height = Math.floor(screen.availHeight / 2);
       for (let i = 0; i < 4; i++) {
         if (!windows[i] || windows[i].closed) {
-          windows[i] = window.open(`/worker.html?slot=${i}`, `os-client-${i}`,
+          windows[i] = window.open('about:blank', `os-client-${i}`,
             `popup,width=${width},height=${height},left=${(i%2)*width},top=${Math.floor(i/2)*height}`);
         }
         if (!windows[i]) throw Error('请允许本站弹出窗口，再点击启动。');
+        if (windows[i].location.href === 'about:blank') {
+          windows[i].document.body.textContent = `客户端 ${i + 1} 正在等待启动…`;
+        }
       }
       const images = await Promise.all(inputs.map(async (input, index) => {
         if (input.files[0]) return encode(new Uint8Array(await input.files[0].arrayBuffer()));
@@ -46,9 +48,12 @@
         body:JSON.stringify({operation, images})});
       const data = await response.json();
       if (!response.ok) throw Error(data.error || '演示启动失败');
-      if (data.jobs?.length !== 4) throw Error('服务未返回四个作业编号');
-      admitted = true;
-      message.textContent = '四个作业已通过独立 TCP 客户端连接提交；四个窗口用于分别观察作业状态。';
+      if (data.jobs?.length !== 4) throw Error('服务未准备好四个客户端');
+      if (!data.run_id) throw Error('服务未返回演示编号');
+      windows.forEach((client, index) => {
+        client.location.href = `/?demo_slot=${index}&demo_run=${encodeURIComponent(data.run_id)}`;
+      });
+      message.textContent = '四个客户端正在分别登录并提交图片。';
       // Stay disabled until this run ends. A single click owns exactly four windows.
       while (true) {
         await new Promise(resolve => setTimeout(resolve, 1000));
@@ -61,10 +66,11 @@
         }
       }
     } catch (error) {
-      if (!admitted) {
-        windows.forEach(w => { if (w && !w.closed) w.close(); });
-        windows = [];
-      }
+      windows.forEach(w => {
+        if (w && !w.closed && w.location.href === 'about:blank') {
+          w.document.body.textContent = `启动失败：${error.message}`;
+        }
+      });
       message.textContent = error.message;
     } finally {
       starting = false;

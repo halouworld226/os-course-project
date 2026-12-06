@@ -1,5 +1,6 @@
 """Four TCP clients, four jobs, one worker pool, automatic recovery."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import sys
@@ -28,10 +29,32 @@ def run(server):
             assert code == 202, reply
             data = json.loads(reply)
             assert len(data['jobs']) == 4
-            ids = [j['status']['job_id'] for j in data['jobs']]
-            assert len(set(ids)) == 4
-            assert [j['user'] for j in data['jobs']] == ['alice', 'bob', 'admin', 'alice']
+            assert all(j['status'] is None for j in data['jobs'])
+            assert [j['user'] for j in data['jobs']] == ['alice', 'bob', 'alice', 'bob']
             assert app.dispatch('POST', '/api/demo/start', admin, body)[0] == 409
+            clients = []
+            for i, name in enumerate(('alice', 'bob', 'alice', 'bob')):
+                login_body = json.dumps({'username': name, 'password': 'demo123'}).encode()
+                code, _, reply = app.dispatch('POST', f'/api/demo/client-login?slot={i}&run={data["run_id"]}', admin, login_body)
+                assert code == 200, reply
+                client = json.loads(reply)
+                assert client['username'] == name and client['role'] == 'user'
+                clients.append({'X-Demo-Token': client['token']})
+            assert app.dispatch('GET', '/api/jobs', clients[0], b'')[0] == 200
+            assert json.loads(app.dispatch('GET', '/api/jobs', clients[0], b'')[2])['jobs'] == []
+            assert app.dispatch('GET', '/api/demo', clients[0], b'')[0] == 403
+            assert app.dispatch('POST', '/api/jobs', clients[0], images[1])[0] == 409
+            assert app.dispatch('POST', '/api/demo/client-login?slot=0&run=wrong', admin,
+                                json.dumps({'username': 'alice', 'password': 'demo123'}).encode())[0] == 409
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                replies = list(pool.map(lambda i: app.dispatch('POST', '/api/jobs', clients[i],
+                    app.dispatch('GET', '/api/demo/source', clients[i], b'')[2]), range(4)))
+            assert all(code == 202 for code, _, _ in replies), replies
+            ids = [json.loads(reply)['job_id'] for _, _, reply in replies]
+            assert len(set(ids)) == 4
+            assert app.dispatch('POST', '/api/jobs', clients[0], images[0])[0] == 202
+            assert app.dispatch('GET', '/api/jobs/demo-1', clients[0], b'')[0] == 403
+            data = app.demo.snapshot()
             deadline = time.monotonic() + 45
             observed = set()
             while data['state'] != 'complete':
