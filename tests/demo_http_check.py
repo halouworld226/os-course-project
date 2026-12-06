@@ -39,9 +39,9 @@ def client(slot):
     token = login['token']
     source = call('/api/demo/source', token=token)
     assert source == images[slot]
-    submitted = json.loads(call('/api/jobs', 'POST', source, token))
+    submitted = json.loads(call('/api/demo/submit', 'POST', source, token))
     jobs = json.loads(call('/api/jobs', token=token))['jobs']
-    assert len(jobs) == 1 and jobs[0]['job_id'] == submitted['job_id']
+    assert any(job['ticket'] == f'demo-{slot}' and job['job_id'] == submitted['job_id'] for job in jobs)
     return submitted['job_id']
 
 
@@ -56,4 +56,19 @@ while True:
     assert snapshot['state'] != 'failed' and time.monotonic() < deadline, snapshot['state']
     time.sleep(.25)
 assert all(job['verification']['passed'] for job in snapshot['jobs'])
-print('PASS: four independent HTTP clients submitted distinct images over TCP and recovered completely')
+first = json.loads(call('/api/demo/client-login?slot=0&run=' + started['run_id'], 'POST',
+    json.dumps({'username': 'alice', 'password': 'demo123'}).encode()))['token']
+with opener.open(Request(base + f'/api/jobs/demo-0/source?demo_token={first}'), timeout=30) as response:
+    assert response.read().startswith(b'BM')
+manual = json.loads(call('/api/jobs?operation=invert&priority=normal', 'POST',
+    (root / 'samples' / 'edge.ppm').read_bytes(), first))
+assert manual['ticket'] != 'demo-0'
+deadline = time.monotonic() + 30
+while True:
+    jobs = json.loads(call('/api/jobs', token=first))['jobs']
+    normal = next(job for job in jobs if job['ticket'] == manual['ticket'])
+    if normal['state'] == 'complete':
+        break
+    assert normal['state'] != 'failed' and time.monotonic() < deadline, normal
+    time.sleep(.25)
+print('PASS: four independent clients, exact recovery, source preview and ordinary user submission')

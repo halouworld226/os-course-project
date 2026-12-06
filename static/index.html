@@ -20,7 +20,7 @@
       <span class="info-tip" tabindex="0" title="alice 和 bob 查看各自作业，admin 查看全部作业。演示密码为 demo123。">i</span>
     </section>
     <div id="workspace" hidden>
-      <div class="intro"><div><h1>图像处理与执行记录 <span class="info-tip" tabindex="0" title="显示 C++ 服务返回的结果、PID 与每次处理尝试。">i</span></h1></div><a class="button secondary" href="/api/sample" download>下载示例 PPM</a></div>
+      <div class="intro"><div><h1>图像处理与执行记录</h1></div><a class="button secondary" href="/api/sample" download>下载示例 PPM</a></div>
       <div class="layout">
         <aside>
           <section id="submit-panel" class="panel"><h2>提交作业</h2><form id="submit-form">
@@ -35,14 +35,19 @@
         <div>
           <section id="server-jobs-panel" class="panel" hidden><div class="section-title"><h2>服务端作业 <span class="info-tip" tabindex="0" title="管理员可查看所有用户的在途作业。">i</span></h2></div><div class="table-scroll"><table><thead><tr><th>作业</th><th>优先级</th><th>状态</th><th>已提交图块</th></tr></thead><tbody id="server-jobs"></tbody></table></div></section>
           <section id="queues-panel" class="panel" hidden><div class="section-title"><h2>就绪队列与工作进程 <span class="info-tip" tabindex="0" title="按服务端队列顺序显示等待中的图块和忙碌进程。">i</span></h2></div><div class="queues"><div><h3>高优先级 <span id="high-count"></span></h3><ol id="high-queue"></ol></div><div><h3>普通优先级 <span id="normal-count"></span></h3><ol id="normal-queue"></ol></div></div><div id="global-workers"></div></section>
-          <section class="panel result-panel"><div class="section-title"><div><h2 id="result-title">选择一个作业</h2><p id="job-details" class="muted small">完成后可以查看图像与图块记录。</p></div><button id="cancel-job" type="button" class="secondary" hidden>取消作业</button><a id="download" class="button secondary" hidden>下载结果</a></div>
+          <section class="panel result-panel"><div class="section-title"><div><h2 id="result-title">选择一个作业</h2><p id="job-details" class="muted small">完成后可以查看图像与图块记录。</p></div><div class="result-actions"><button id="cancel-job" type="button" class="secondary" hidden>取消作业</button><button id="compare-image" type="button" class="secondary" hidden>查看原图</button><a id="download" class="button secondary" hidden>下载结果</a></div></div>
             <p id="processing" class="notice" hidden>服务端正在处理。</p>
-            <div id="preview-wrap" hidden><div class="image-stage"><img id="preview" alt="处理后的完整图像" hidden><canvas id="grid" aria-label="点击图块查看执行记录"></canvas></div><span class="info-tip" tabindex="0" title="灰：等待；黄：运行；实际像素：已完成；红框：重试。点击图块查看尝试记录。">i</span></div>
-            <div id="heatmap-panel" hidden><h3>进程运行热力图 <span class="info-tip" tabindex="0" title="每格是一块图像；颜色区分 PID，深色表示处理耗时较长。悬停图块查看细节。">i</span></h3><div id="heatmap" aria-label="图块处理耗时热力图"></div><div id="heatmap-legend" hidden></div></div>
+            <div id="preview-wrap" hidden><div class="image-stage"><img id="preview" alt="处理后的完整图像" hidden><img id="source-preview" alt="原始图像" hidden><canvas id="grid" aria-label="点击图块查看执行记录"></canvas></div><span class="info-tip" tabindex="0" title="灰：等待；黄：运行；实际像素：已完成；红框：重试。点击图块查看尝试记录。查看原图时不显示图块线。">i</span></div>
+            <div id="heatmap-panel" hidden><div class="heatmap-head"><h3>图块处理热力图 <span id="heatmap-info" class="info-tip" tabindex="0" title="每格是一块图像。耗时模式用黄色深浅表示处理时间；工作进程模式用不同颜色区分 PID，同一颜色越深表示耗时越长。灰色表示等待。悬停查看图块细节。">i</span></h3><select id="heatmap-mode" aria-label="热力图显示模式"><option value="duration">处理耗时</option><option value="worker">工作进程</option></select></div><div id="heatmap" aria-label="图块处理热力图"></div><div id="heatmap-legend"></div></div>
             <div id="empty" class="empty">上传图片，或从左侧选择已完成的作业。</div>
           </section>
-          <section id="inodes-panel" class="panel" hidden><div class="section-title"><h2>inode 使用情况 <span class="info-tip" tabindex="0" title="展示当前磁盘镜像的 inode 分配。浅灰为空闲，蓝绿为文件，深蓝为目录；悬停色块查看编号、类型、父目录和文件大小。">i</span></h2><span id="inode-summary" class="small muted"></span></div><canvas id="inode-map" width="1024" height="192" aria-label="inode 分配图"></canvas></section>
-          <section class="panel"><div class="section-title"><h2>工作进程时间线 <span class="info-tip" tabindex="0" title="根据派发和结束事件绘制各 PID 的图块执行时段。">i</span></h2></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
+          <section id="inodes-panel" class="panel" hidden><div class="section-title"><h2>文件系统 <span class="info-tip" tabindex="0" title="磁盘镜像由超级块、两份元数据和数据区组成；结构图按磁盘顺序排列，宽度便于阅读。inode 记录文件或目录，数据块保存文件内容。点击目录或文件查看占用；下方可展开 inode 分配图。">i</span></h2><span id="inode-summary" class="small muted"></span></div>
+            <div class="fs-metrics"><div class="fs-metric"><div><strong>inode</strong><span id="inode-usage"></span></div><progress id="inode-progress" max="100" value="0"></progress></div><div class="fs-metric"><div><strong>数据块</strong><span id="block-usage"></span></div><progress id="block-progress" max="100" value="0"></progress></div></div>
+            <div id="fs-layout" class="fs-layout" aria-label="磁盘镜像布局"></div>
+            <div class="fs-browser"><div><h3>目录与文件</h3><div id="fs-tree" class="fs-tree"></div></div><div><h3>选中项</h3><div id="fs-detail" class="fs-detail"></div></div></div>
+            <details class="inode-details" open><summary>inode 分配图</summary><div class="inode-map-head"><span id="inode-map-summary" class="small muted"></span><select id="inode-range" aria-label="inode 分配图范围"><option value="used">已用范围</option><option value="all">全部 inode</option></select></div><canvas id="inode-map" width="1024" height="192" aria-label="inode 分配图"></canvas></details>
+          </section>
+          <section class="panel"><div class="section-title"><h2>工作进程时间线 <span id="timeline-info" class="info-tip" tabindex="0" title="每段对应一次图块处理。青绿：已完成；黄色：处理中；红色：进程中断；深黄：重试完成。悬停查看耗时，点击查看图块记录。">i</span></h2></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
           <section class="panel"><div class="section-title"><h2>图块尝试历史</h2><select id="tile-select" aria-label="选择图块"><option value="">全部图块</option></select></div><div class="table-scroll history-scroll"><table><thead><tr><th>图块</th><th>尝试</th><th>PID</th><th>事件</th><th>时间</th></tr></thead><tbody id="history"></tbody></table></div></section>
           <section id="demo-panel" class="panel" hidden>
             <div class="section-title"><h2>多客户端并发测试</h2></div>

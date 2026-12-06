@@ -101,7 +101,6 @@ class ProcessDemo:
             raise
         with self.lock:
             record['id'] = job_id
-            record['source'] = None
             record['submitting'] = False
             return job_id
 

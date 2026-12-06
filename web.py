@@ -105,7 +105,7 @@ class WebApp:
         # Read-only requests may be retried after a transient busy response or
         # transport error. Never repeat ENQUEUE/SUBMIT/KILL after an ambiguous
         # disconnect: those requests have side effects.
-        idempotent = command.split(" ", 1)[0] in {"STATUS", "LIST", "GET", "TILE", "ACTIVE", "QUEUES", "INODES"}
+        idempotent = command.split(" ", 1)[0] in {"STATUS", "LIST", "GET", "SOURCE", "TILE", "ACTIVE", "QUEUES", "INODES"}
         for attempt in range(3):
             try:
                 with self.backend_lock if self.serialize_backend else nullcontext():
@@ -255,20 +255,21 @@ class WebApp:
             return self.response(401, {'error': '演示会话已结束。'})
         if demo_client:
             slot = demo_client[0]
+            username = self.demo.jobs[slot]['user']
             if method == 'GET' and path == '/api/me':
-                return self.response(200, {'username': self.demo.jobs[slot]['user'], 'role': 'user'})
+                return self.response(200, {'username': username, 'role': 'user'})
+            if method == 'POST' and path == '/api/logout':
+                self.demo_clients.pop(demo_token, None)
+                return self.response(200, {})
             if method == 'GET' and path == '/api/demo/source':
-                source = self.demo.jobs[slot]['source']
-                if source is None:
-                    return self.response(409, {'error': '图片已提交。'})
-                return self.response(200, source, 'image/x-portable-pixmap')
-            if method == 'POST' and path == '/api/jobs':
+                return self.response(200, self.demo.jobs[slot]['source'], 'image/x-portable-pixmap')
+            if method == 'POST' and path == '/api/demo/submit':
                 try:
                     job_id = self.demo.submit(slot, body)
                     return self.response(202, {'ticket': f'demo-{slot}', 'job_id': job_id})
                 except (OSError, ValueError) as error:
                     return self.response(409, {'error': str(error)})
-            if method == 'GET' and path.startswith('/api/jobs'):
+            if path.startswith('/api/jobs/demo-'):
                 snapshot = self.demo.snapshot()
                 if slot >= len(snapshot['jobs']):
                     return self.response(409, {'error': '演示作业尚未就绪。'})
@@ -276,16 +277,14 @@ class WebApp:
                 status = record['status']
                 ticket = f'demo-{slot}'
                 if status is None:
-                    if path == '/api/jobs':
-                        return self.response(200, {'jobs': []})
                     return self.response(404, {'error': '作业尚未提交。'})
                 job = {'ticket': ticket, 'job_id': status['job_id'], 'owner': record['user'],
                        'operation': status['operation'], 'priority': status['priority'],
                        'state': status['state'], 'status': status, 'fault_requested': True}
-                if path == '/api/jobs':
-                    return self.response(200, {'jobs': [job]})
                 if path == f'/api/jobs/{ticket}':
                     return self.response(200, job)
+                if path == f'/api/jobs/{ticket}/source' and status['state'] == 'complete':
+                    return self.response(200, ppm_to_bmp(self.demo.jobs[slot]['source']), 'image/bmp')
                 if path == f'/api/jobs/{ticket}/preview' and status['state'] == 'complete':
                     return self.response(200, ppm_to_bmp(self.demo.download(slot)), 'image/bmp')
                 if path == f'/api/jobs/{ticket}/download' and status['state'] == 'complete':
@@ -297,7 +296,7 @@ class WebApp:
                         return self.response(200, ppm_to_bmp(self.demo.tile(slot, path[len(prefix):])), 'image/bmp')
                     except (OSError, ValueError) as error:
                         return self.response(409, {'error': str(error)})
-            return self.response(403, {'error': '演示客户端仅能查看本次作业。'})
+                return self.response(403, {'error': '只能查看本客户端作业。'})
         if not username:
             return self.response(401, {"error": "Sign in to continue"})
         if path.startswith('/api/demo'):
@@ -404,6 +403,14 @@ class WebApp:
                 return self.response(502, {"error": str(error)})
             with self.lock:
                 jobs = [dict(job) for job in self.jobs.values() if job["owner"] == username or ACCOUNTS[username] == "admin"]
+            if demo_client:
+                record = self.demo.snapshot()['jobs'][slot]
+                status = record['status']
+                if status:
+                    jobs.append({'ticket': f'demo-{slot}', 'job_id': status['job_id'],
+                                 'owner': username, 'operation': status['operation'],
+                                 'priority': status['priority'], 'state': status['state'],
+                                 'status': status, 'fault_requested': True})
             return self.response(200, {"jobs": jobs})
         if method in ("GET", "POST") and path.startswith("/api/jobs/"):
             pieces = path.split("/")
@@ -437,11 +444,13 @@ class WebApp:
                     return self.response(200, ppm_to_bmp(tile), "image/bmp")
                 except (KeyError, OSError, ValueError) as error:
                     return self.response(409, {"error": str(error)})
-            if len(pieces) == 5 and pieces[4] in ("preview", "download"):
+            if len(pieces) == 5 and pieces[4] in ("preview", "download", "source"):
                 if job["state"] != "complete":
                     return self.response(409, {"error": "The C++ service has not completed this job"})
                 try:
-                    image = self.send(f"GET {job['job_id']}", username=username)
+                    image = self.send(f"{'SOURCE' if pieces[4] == 'source' else 'GET'} {job['job_id']}", username=username)
+                    if pieces[4] == "source":
+                        return self.response(200, ppm_to_bmp(image), "image/bmp")
                     if pieces[4] == "preview":
                         return self.response(200, ppm_to_bmp(image), "image/bmp")
                     return self.response(200, image, "image/x-portable-pixmap", {

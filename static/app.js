@@ -8,11 +8,15 @@ function assetUrl(path) {
 let currentUser = null;
 let currentTicket = null;
 let currentJob = null;
+let showSource = false;
 let jobs = [];
 let messageTimer;
 const tileImages = new Map();
 let imageQueue;
 let inodeEntries = new Map();
+let inodeData = null;
+let inodeSnapshot = '';
+let selectedInodeId = 0;
 
 function makeImageQueue() {
   if (imageQueue) imageQueue.cancel();
@@ -83,6 +87,11 @@ function showUser(user) {
   tileImages.clear();
   makeImageQueue();
   $('#preview').removeAttribute('src');
+  $('#source-preview').removeAttribute('src');
+  showSource = false;
+  $('#compare-image').hidden = true;
+  $('#compare-image').disabled = true;
+  $('#compare-image').textContent = '查看原图';
   $('#grid').width = 0;
   $('#preview-wrap').hidden = true;
   $('#heatmap-panel').hidden = true;
@@ -100,17 +109,26 @@ function showUser(user) {
   $('#server-jobs-panel').hidden = true;
   $('#queues-panel').hidden = true;
   $('#inodes-panel').hidden = true;
+  inodeSnapshot = '';
+  inodeData = null;
+  selectedInodeId = 0;
   currentUser = user;
   $('#demo-panel').hidden = user?.role !== 'admin';
-  $('#submit-panel').hidden = demoSlot !== null;
+  $('#submit-panel').hidden = false;
   $('#login').hidden = Boolean(user);
   $('#workspace').hidden = !user;
   $('#identity').replaceChildren();
   if (user) {
     $('#identity').append(node('span', `${user.username} · ${user.role === 'admin' ? '管理员' : '普通用户'}`));
     const logout = node('button', '退出');
-    logout.onclick = async () => { await api('/api/logout', {method:'POST'}); currentTicket = null; currentJob = null; showUser(null); };
-    if (demoSlot === null) $('#identity').append(logout);
+    logout.onclick = async () => {
+      await api('/api/logout', {method:'POST'});
+      demoToken = null;
+      currentTicket = null;
+      currentJob = null;
+      showUser(null);
+    };
+    $('#identity').append(logout);
     refresh().catch(error => message(error.message));
   }
 }
@@ -140,6 +158,13 @@ async function refresh() {
   $('#server-jobs-panel').hidden = currentUser.role !== 'admin';
   $('#queues-panel').hidden = currentUser.role !== 'admin';
   if (currentUser.role === 'admin') {
+    $('#inodes-panel').hidden = false;
+    try {
+      const inodes = await api('/api/inodes');
+      if (currentUser === user) renderInodes(inodes);
+    } catch (error) {
+      if (currentUser === user) $('#inode-summary').textContent = `inode 状态读取失败：${error.message}`;
+    }
     const active = await api('/api/active');
     if (currentUser !== user) return;
     const body = $('#server-jobs');
@@ -177,28 +202,123 @@ async function refresh() {
       if (busy) row.append(killButton(worker.pid));
       workers.append(row);
     });
-    try {
-      const inodes = await api('/api/inodes');
-      if (currentUser === user) renderInodes(inodes);
-    } catch (error) { $('#inode-summary').textContent = `inode 状态读取失败：${error.message}`; }
   }
 }
 
 function renderInodes(data) {
-  $('#inodes-panel').hidden = false;
-  $('#inode-summary').textContent = `${data.used} / ${data.total} 已用 · ${data.free_blocks} 个空闲数据块`;
+  const snapshot = JSON.stringify(data);
+  if (snapshot === inodeSnapshot) return;
+  inodeSnapshot = snapshot;
+  inodeData = data;
   inodeEntries = new Map(data.inodes.map(entry => [entry.id, entry]));
+  if (!inodeEntries.has(selectedInodeId)) selectedInodeId = 0;
+  const usedBlocks = data.data_blocks - data.free_blocks;
+  $('#inode-summary').textContent = `${Math.round(data.capacity / 1048576)} MiB 磁盘镜像`;
+  $('#inode-usage').textContent = `${data.used} / ${data.total}（${(data.used / data.total * 100).toFixed(1)}%）`;
+  $('#block-usage').textContent = `${usedBlocks} / ${data.data_blocks}（${(usedBlocks / data.data_blocks * 100).toFixed(1)}%）`;
+  $('#inode-progress').value = data.used / data.total * 100;
+  $('#block-progress').value = usedBlocks / data.data_blocks * 100;
+  const layout = $('#fs-layout');
+  layout.replaceChildren();
+  [['超级块', `${data.super_bytes / 1024} KiB`, 'super'], ['元数据 A', `${Math.round(data.bank_bytes / 1024)} KiB`, 'bank'],
+   ['元数据 B', `${Math.round(data.bank_bytes / 1024)} KiB`, 'bank'], ['数据区', `${(data.data_blocks * data.block_bytes / 1048576).toFixed(1)} MiB`, 'data']]
+    .forEach(([label, size, kind]) => {
+      const part = node('div', undefined, `fs-layout-part ${kind}`);
+      part.append(node('strong', label), node('span', size));
+      layout.append(part);
+    });
+  renderInodeTree();
+  selectInode(selectedInodeId);
+}
+
+function inodePath(entry) {
+  if (!entry || entry.id === 0) return '/';
+  const parent = inodeEntries.get(entry.parent);
+  return `${inodePath(parent).replace(/\/$/, '')}/${entry.name}`;
+}
+
+function renderInodeTree() {
+  const tree = $('#fs-tree');
+  const open = new Set([...tree.querySelectorAll('details[open]')].map(item => Number(item.dataset.inode)));
+  const children = new Map();
+  inodeEntries.forEach(entry => {
+    if (entry.id === 0) return;
+    if (!children.has(entry.parent)) children.set(entry.parent, []);
+    children.get(entry.parent).push(entry);
+  });
+  function branch(entry) {
+    const label = entry.id === 0 ? '/' : entry.name;
+    if (entry.kind !== 2) {
+      const file = node('button', label, 'fs-entry');
+      file.type = 'button';
+      file.dataset.inodeTarget = entry.id;
+      file.onclick = () => selectInode(entry.id);
+      return file;
+    }
+    const folder = node('details');
+    folder.dataset.inode = entry.id;
+    folder.open = open.has(entry.id) || entry.id === 0 || entry.name === 'jobs';
+    const heading = node('summary', label);
+    heading.dataset.inodeTarget = entry.id;
+    heading.onclick = () => selectInode(entry.id);
+    folder.append(heading);
+    (children.get(entry.id) || []).sort((a, b) => b.kind - a.kind || a.name.localeCompare(b.name))
+      .forEach(child => folder.append(branch(child)));
+    return folder;
+  }
+  tree.replaceChildren(branch(inodeEntries.get(0)));
+}
+
+function selectInode(id) {
+  const entry = inodeEntries.get(id);
+  if (!entry) return;
+  selectedInodeId = id;
+  $('#fs-tree').querySelectorAll('.active').forEach(item => item.classList.remove('active'));
+  $('#fs-tree').querySelectorAll('[data-inode-target]').forEach(item => {
+    if (Number(item.dataset.inodeTarget) === id) item.classList.add('active');
+  });
+  const detail = $('#fs-detail');
+  detail.replaceChildren();
+  const facts = [['路径', inodePath(entry)], ['inode', entry.id], ['类型', entry.kind === 2 ? '目录' : '文件'],
+    ['父 inode', entry.id === 0 ? '—' : entry.parent]];
+  if (entry.kind === 2) {
+    const pending = [entry.id];
+    let files = 0, bytes = 0, blocks = 0;
+    while (pending.length) {
+      const parent = pending.pop();
+      inodeEntries.forEach(child => {
+        if (child.id === parent || child.parent !== parent) return;
+        if (child.kind === 2) pending.push(child.id);
+        else { files++; bytes += child.size; blocks += child.blocks; }
+      });
+    }
+    facts.push(['包含文件', files], ['文件总大小', `${bytes} 字节`], ['占用数据块', blocks]);
+  } else facts.push(['大小', `${entry.size} 字节`], ['数据块', entry.blocks]);
+  facts
+    .forEach(([label, value]) => detail.append(node('dt', label), node('dd', value)));
+  drawInodeMap();
+}
+
+function drawInodeMap() {
+  if (!inodeData) return;
   const canvas = $('#inode-map');
   const ctx = canvas.getContext('2d');
   const columns = 128, cell = 8;
-  canvas.height = Math.ceil(data.total / columns) * cell;
+  const limit = $('#inode-range').value === 'all' ? inodeData.total : Math.min(inodeData.total, Math.max(128, Math.max(...inodeEntries.keys()) + 1));
+  canvas.height = Math.ceil(limit / columns) * cell;
+  $('#inode-map-summary').textContent = `显示 0–${limit - 1} · 已用 ${inodeData.used} / ${inodeData.total}`;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  for (let id = 0; id < data.total; id++) {
+  for (let id = 0; id < limit; id++) {
     const inode = inodeEntries.get(id);
     ctx.fillStyle = inode?.kind === 2 ? '#23547c' : inode ? '#19a59b' : '#e1e8ec';
     ctx.fillRect((id % columns) * cell, Math.floor(id / columns) * cell, cell - 1, cell - 1);
   }
+  ctx.strokeStyle = '#b33d48';
+  ctx.lineWidth = 2;
+  ctx.strokeRect((selectedInodeId % columns) * cell, Math.floor(selectedInodeId / columns) * cell, cell - 1, cell - 1);
 }
+
+$('#inode-range').onchange = drawInodeMap;
 
 $('#inode-map').onmousemove = event => {
   const canvas = $('#inode-map');
@@ -208,6 +328,13 @@ $('#inode-map').onmousemove = event => {
   const id = y * 128 + x;
   const inode = inodeEntries.get(id);
   canvas.title = inode ? `inode ${id} · ${inode.kind === 2 ? '目录' : '文件'} · 父 inode ${inode.parent} · ${inode.size} 字节` : `inode ${id} · 空闲`;
+};
+$('#inode-map').onclick = event => {
+  const canvas = $('#inode-map');
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.floor((event.clientX - rect.left) * canvas.width / rect.width / 8);
+  const y = Math.floor((event.clientY - rect.top) * canvas.height / rect.height / 8);
+  selectInode(y * 128 + x);
 };
 
 function killButton(pid) {
@@ -248,6 +375,7 @@ $('#cancel-job').onclick = async () => {
 
 function renderJob(job) {
   const changed = !currentJob || currentJob.state !== job.state || currentJob.ticket !== job.ticket || currentJob.status?.events?.length !== job.status?.events?.length;
+  if (currentJob?.ticket !== job.ticket || job.state !== 'complete') showSource = false;
   if (['failed', 'cancelled'].includes(job.state) && currentJob?.state !== job.state) makeImageQueue();
   currentJob = job;
   $('#result-title').textContent = `${operationNames[job.operation]} · ${stateNames[job.state] || job.state}`;
@@ -255,12 +383,17 @@ function renderJob(job) {
   $('#job-details').textContent = job.error || (status ? `${job.owner} · ${job.job_id} · ${status.tile_complete}/${status.tile_total} 块已提交` : `${job.owner} · 提交处理中`);
   $('#processing').hidden = !['processing','queued','running'].includes(job.state);
   $('#empty').hidden = ['processing','queued','running','complete'].includes(job.state);
-  $('#cancel-job').hidden = demoSlot !== null || !job.job_id || !['queued', 'running'].includes(job.state);
+  $('#cancel-job').hidden = job.ticket.startsWith('demo-') || !job.job_id || !['queued', 'running'].includes(job.state);
   $('#empty').textContent = job.state === 'cancelled' ? '作业已取消，临时文件已清理。' : '上传图片，或从左侧选择已完成的作业。';
   $('#preview-wrap').hidden = !status || job.state === 'cancelled';
   $('#heatmap-panel').hidden = !status || job.state === 'cancelled';
   $('#download').hidden = job.state !== 'complete';
-  if (!changed) return;
+  $('#compare-image').hidden = job.state !== 'complete';
+  $('#compare-image').textContent = showSource ? '查看处理结果' : '查看原图';
+  if (!changed) {
+    if (job.state === 'running') { renderTimeline(); renderHeatmap(); }
+    return;
+  }
   const select = $('#tile-select');
   const previousTile = select.value;
   select.replaceChildren(node('option', '全部图块'));
@@ -274,6 +407,14 @@ function renderJob(job) {
     const base = `/api/jobs/${job.ticket}`;
     $('#preview').onload = drawGrid;
     $('#preview').src = assetUrl(`${base}/preview`);
+    const source = $('#source-preview');
+    const compare = $('#compare-image');
+    compare.disabled = true;
+    source.onload = () => {
+      if (currentJob?.ticket === job.ticket) { compare.disabled = false; drawGrid(); }
+    };
+    source.onerror = () => { if (currentJob?.ticket === job.ticket) message('原图加载失败'); };
+    source.src = assetUrl(`${base}/source`);
     $('#download').href = assetUrl(`${base}/download`);
   }
   renderHistory();
@@ -286,16 +427,23 @@ function renderHeatmap() {
   heatmap.replaceChildren();
   const status = currentJob?.status;
   if (!status) return;
+  const workerMode = $('#heatmap-mode').value === 'worker';
   const tiles = TileView.tiles(status);
   const events = status.events || [];
   const dispatched = events.filter(event => event.event === 'tile_dispatched');
   const pids = [...new Set(dispatched.map(event => event.worker_pid))];
+  const hueForPid = pid => Math.round((174 + pids.indexOf(pid) * 137.508) % 360);
+  const now = Date.now();
   const durations = dispatched.map(start => {
     const end = events.find(event => event.tile_id === start.tile_id && event.attempt_id === start.attempt_id &&
       event.worker_pid === start.worker_pid && ['tile_committed','worker_exit'].includes(event.event));
-    return end ? Math.max(1, end.timestamp_ms - start.timestamp_ms) : 0;
+    return Math.max(1, (end?.timestamp_ms || now) - start.timestamp_ms);
   });
   const maxDuration = Math.max(1, ...durations);
+  const visiblePids = new Set();
+  setInfoTip($('#heatmap-info'), workerMode
+    ? `共 ${tiles.length} 块。每格是一块图像；灰色表示等待，不同颜色对应不同 PID，同色越深表示耗时越长。悬停图块查看细节。`
+    : `共 ${tiles.length} 块。每格是一块图像；灰色表示等待，黄色越深表示耗时越长。悬停图块查看细节。`);
   heatmap.style.gridTemplateColumns = `repeat(${Math.ceil(status.width / 64)}, minmax(0, 1fr))`;
   tiles.forEach(tile => {
     const attempts = dispatched.filter(event => event.tile_id === tile.id);
@@ -304,15 +452,33 @@ function renderHeatmap() {
     if (last) {
       const index = dispatched.indexOf(last);
       const duration = durations[index];
-      const hue = [175, 211, 263, 35, 320, 105][pids.indexOf(last.worker_pid) % 6];
-      const lightness = duration ? 82 - Math.round(42 * duration / maxDuration) : 76;
-      cell.style.background = `hsl(${hue} 65% ${lightness}%)`;
-      cell.title = `图块 ${tile.id} (${tile.x}, ${tile.y})，${tile.width}×${tile.height}\n状态：${tile.state}\n最后执行 PID：${last.worker_pid}\n最后一次耗时：${duration ? `${duration} ms` : '处理中'}\n尝试次数：${attempts.length}${tile.retried ? '\n发生过重试' : ''}`;
+      if (tile.state !== 'waiting') {
+        const lightness = workerMode ? 82 - Math.round(30 * duration / maxDuration) : 90 - Math.round(38 * duration / maxDuration);
+        const hue = workerMode ? hueForPid(last.worker_pid) : 43;
+        cell.style.background = `hsl(${hue} ${workerMode ? 72 : 95}% ${lightness}%)`;
+        visiblePids.add(last.worker_pid);
+      }
+      cell.title = `图块 ${tile.id} (${tile.x}, ${tile.y})，${tile.width}×${tile.height}\n状态：${tile.state}\n最后执行 PID：${last.worker_pid}\n当前尝试耗时：${duration} ms${tile.state === 'running' ? '（处理中）' : ''}\n尝试次数：${attempts.length}${tile.retried ? '\n发生过重试' : ''}`;
     } else cell.title = `图块 ${tile.id} (${tile.x}, ${tile.y})，${tile.width}×${tile.height}\n等待分配`;
     heatmap.append(cell);
   });
-  $('#heatmap-legend').textContent = `共 ${tiles.length} 块 · ${pids.length} 个参与进程 · 同色表示同一 PID，颜色越深表示处理越久`;
+  const legend = $('#heatmap-legend');
+  legend.replaceChildren();
+  if (!workerMode) {
+    legend.className = '';
+  } else {
+    legend.className = 'heatmap-keys';
+    pids.filter(pid => visiblePids.has(pid)).forEach(pid => {
+      const key = node('span', undefined, 'heatmap-key');
+      const swatch = node('span', undefined, 'heatmap-swatch');
+      swatch.style.background = `hsl(${hueForPid(pid)} 72% 67%)`;
+      key.append(swatch, node('span', `PID ${pid}`));
+      legend.append(key);
+    });
+  }
 }
+
+$('#heatmap-mode').onchange = renderHeatmap;
 
 function renderHistory() {
   const body = $('#history');
@@ -339,6 +505,11 @@ function drawGrid() {
   canvas.height = status.height;
   if (!canvas.width || !canvas.height) return;
   const context = canvas.getContext('2d');
+  const source = $('#source-preview');
+  if (showSource && currentJob.state === 'complete' && source.complete && source.naturalWidth && source.src.includes(currentJob.ticket)) {
+    context.drawImage(source, 0, 0);
+    return;
+  }
   context.fillStyle = '#e7eff2';
   context.fillRect(0, 0, canvas.width, canvas.height);
   allTiles.forEach(tile => {
@@ -372,6 +543,7 @@ function drawGrid() {
 }
 
 $('#grid').onclick = event => {
+  if (showSource) return;
   const canvas = $('#grid');
   const rect = canvas.getBoundingClientRect();
   const x = (event.clientX - rect.left) * canvas.width / rect.width;
@@ -393,20 +565,52 @@ function renderTimeline() {
       controls.append(killButton(pid));
     });
   }
+  const tip = $('#timeline-info');
+  const guidance = '每段对应一次图块处理。青绿：已完成；黄色：处理中；红色：进程中断；深黄：重试完成。悬停查看耗时，点击查看图块记录。';
+  setInfoTip(tip, guidance);
   if (!events.length) { timeline.append(node('p', '暂无记录', 'muted small')); return; }
-  const start = Math.min(...events.map(event => event.timestamp_ms));
-  const duration = Math.max(1, Math.max(...events.map(event => event.timestamp_ms)) - start);
-  const pids = [...new Set(events.map(event => event.worker_pid))];
+  const starts = events.filter(event => event.event === 'tile_dispatched');
+  const start = Math.min(...starts.map(event => event.timestamp_ms));
+  const lastEvent = Math.max(...events.map(event => event.timestamp_ms));
+  const running = starts.some(dispatched => !events.some(end => end.worker_pid === dispatched.worker_pid &&
+    end.tile_id === dispatched.tile_id && end.attempt_id === dispatched.attempt_id &&
+    ['tile_committed', 'worker_exit'].includes(end.event)));
+  const finish = running ? Math.max(lastEvent, Date.now()) : lastEvent;
+  const duration = Math.max(1, finish - start);
+  const formatTime = ms => ms >= 1000 ? `${(ms / 1000).toFixed(1)} 秒` : `${Math.round(ms)} 毫秒`;
+  const committed = events.filter(event => event.event === 'tile_committed').length;
+  const interrupted = events.filter(event => event.event === 'worker_exit').length;
+  setInfoTip(tip, `${guidance}\n已完成 ${committed} 块；派发 ${starts.length} 次；中断 ${interrupted} 次；时间跨度 ${formatTime(duration)}。`);
+  const axis = node('div', undefined, 'time-axis');
+  axis.append(node('span', '时间'));
+  const ticks = node('div', undefined, 'time-ticks');
+  [0, .25, .5, .75, 1].forEach(fraction => ticks.append(node('span', formatTime(duration * fraction))));
+  axis.append(ticks);
+  timeline.append(axis);
+  const pids = [...new Set(starts.map(event => event.worker_pid))];
   pids.forEach(pid => {
     const row = node('div', undefined, 'time-row');
-    row.append(node('span', `PID ${pid}`, 'pid'));
+    const pidStarts = starts.filter(event => event.worker_pid === pid);
+    const details = pidStarts.map(dispatched => ({dispatched, end: events.find(event =>
+      event.worker_pid === pid && event.tile_id === dispatched.tile_id &&
+      event.attempt_id === dispatched.attempt_id && ['tile_committed', 'worker_exit'].includes(event.event))}));
+    const label = node('div', undefined, 'time-worker');
+    label.append(node('strong', `PID ${pid}`, 'pid'));
+    row.append(label);
     const track = node('div', undefined, 'track');
-    events.filter(event => event.worker_pid === pid && event.event === 'tile_dispatched').forEach(dispatched => {
-      const end = events.find(event => event.worker_pid === pid && event.tile_id === dispatched.tile_id && event.attempt_id === dispatched.attempt_id && ['tile_committed','worker_exit'].includes(event.event));
-      const bar = node('div', undefined, `bar${dispatched.attempt_id > 1 ? ' retry' : ''}`);
-      bar.style.left = `${(dispatched.timestamp_ms - start) / duration * 98}%`;
-      bar.style.width = `${Math.max(.5, ((end?.timestamp_ms || dispatched.timestamp_ms) - dispatched.timestamp_ms) / duration * 98)}%`;
-      bar.title = `图块 ${dispatched.tile_id}，尝试 ${dispatched.attempt_id}，${end ? end.timestamp_ms - dispatched.timestamp_ms : '?'} ms`;
+    details.forEach(({dispatched, end}) => {
+      const elapsed = Math.max(0, (end?.timestamp_ms || finish) - dispatched.timestamp_ms);
+      const outcome = !end ? '处理中' : end.event === 'worker_exit' ? '进程中断' : '已完成';
+      const bar = node('button', undefined, `bar${!end ? ' running' : end.event === 'worker_exit' ? ' interrupted' : dispatched.attempt_id > 1 ? ' retry' : ''}`);
+      bar.type = 'button';
+      const left = (dispatched.timestamp_ms - start) / duration * 100;
+      const width = Math.max(0, (end?.timestamp_ms || finish) - dispatched.timestamp_ms) / duration * 100;
+      bar.style.left = `${left}%`;
+      bar.style.width = `${Math.min(width, 100 - left)}%`;
+      bar.textContent = String(dispatched.tile_id);
+      bar.title = [`PID ${pid} · 图块 ${dispatched.tile_id} · 第 ${dispatched.attempt_id} 次尝试`, `${outcome} · ${formatTime(elapsed)}`, '点击查看图块记录'].join(String.fromCharCode(10));
+      bar.setAttribute('aria-label', bar.title.replace(/\n/g, '，'));
+      bar.onclick = () => { $('#tile-select').value = dispatched.tile_id; renderHistory(); };
       track.append(bar);
     });
     row.append(track);
@@ -414,9 +618,21 @@ function renderTimeline() {
   });
 }
 
+$('#compare-image').onclick = () => {
+  showSource = !showSource;
+  $('#compare-image').textContent = showSource ? '查看处理结果' : '查看原图';
+  drawGrid();
+};
+
 $('#login-form').onsubmit = async event => {
   event.preventDefault();
-  try { showUser(await api('/api/login', {method:'POST', body:JSON.stringify(Object.fromEntries(new FormData(event.target)))})); }
+  try {
+    const path = demoSlot === null ? '/api/login' :
+      `/api/demo/client-login?slot=${encodeURIComponent(demoSlot)}&run=${encodeURIComponent(demoRun || '')}`;
+    const client = await api(path, {method:'POST', body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
+    if (demoSlot !== null) demoToken = client.token;
+    showUser(client);
+  }
   catch (error) { message(error.message); }
 };
 $('#submit-form').onsubmit = async event => {
@@ -445,6 +661,53 @@ $('#submit-form').onsubmit = async event => {
 };
 $('#refresh').onclick = () => refresh().catch(error => message(error.message));
 $('#tile-select').onchange = renderHistory;
+const infoTooltip = node('div', undefined, 'info-tooltip');
+infoTooltip.id = 'info-tooltip';
+infoTooltip.hidden = true;
+document.body.append(infoTooltip);
+let activeInfoTip = null;
+
+function placeInfoTooltip(tip) {
+  const rect = tip.getBoundingClientRect();
+  const width = infoTooltip.offsetWidth;
+  const height = infoTooltip.offsetHeight;
+  infoTooltip.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+  const top = rect.bottom + height + 8 < window.innerHeight ? rect.bottom + 6 : rect.top - height - 6;
+  infoTooltip.style.top = `${Math.max(8, top)}px`;
+}
+
+function setInfoTip(tip, content) {
+  tip.dataset.tip = content;
+  tip.setAttribute('aria-label', content);
+  if (activeInfoTip === tip) {
+    infoTooltip.textContent = content;
+    placeInfoTooltip(tip);
+  }
+}
+
+function showInfoTooltip(tip) {
+  if (!tip?.dataset.tip) return;
+  activeInfoTip = tip;
+  infoTooltip.textContent = tip.dataset.tip;
+  infoTooltip.hidden = false;
+  placeInfoTooltip(tip);
+}
+
+function hideInfoTooltip(tip) {
+  if (activeInfoTip !== tip) return;
+  activeInfoTip = null;
+  infoTooltip.hidden = true;
+}
+
+document.querySelectorAll('.info-tip').forEach(tip => {
+  setInfoTip(tip, tip.getAttribute('title'));
+  tip.removeAttribute('title');
+  tip.addEventListener('pointerenter', () => showInfoTooltip(tip));
+  tip.addEventListener('pointerleave', () => hideInfoTooltip(tip));
+  tip.addEventListener('focus', () => showInfoTooltip(tip));
+  tip.addEventListener('blur', () => hideInfoTooltip(tip));
+});
+window.addEventListener('scroll', () => { if (activeInfoTip) hideInfoTooltip(activeInfoTip); }, true);
 setInterval(() => { if (currentUser) refresh().catch(error => message(error.message)); }, 2000);
 async function initialize() {
   if (demoSlot === null) {
@@ -459,6 +722,7 @@ async function initialize() {
   document.title = `客户端 ${slot + 1} · 并行图像实验台`;
   $('#login').hidden = true;
   const username = ['alice', 'bob', 'alice', 'bob'][slot];
+  $('#login-form').elements.namedItem('username').value = username;
   while (true) {
     try {
       const response = await fetch(`/api/demo/client-login?slot=${slot}&run=${encodeURIComponent(demoRun || '')}`, {
@@ -471,10 +735,10 @@ async function initialize() {
       const client = await response.json();
       if (!response.ok) throw Error(client.error || '客户端登录失败');
       demoToken = client.token;
-      if (!(await api('/api/jobs')).jobs.length) {
+      if (!(await api('/api/jobs')).jobs.some(job => job.ticket === `demo-${slot}`)) {
         const sourceResponse = await fetch('/api/demo/source', {headers: {'X-Demo-Token': demoToken}});
         if (!sourceResponse.ok) throw Error('客户端图片加载失败');
-        await api('/api/jobs', {method: 'POST', body: await sourceResponse.arrayBuffer()});
+        await api('/api/demo/submit', {method: 'POST', body: await sourceResponse.arrayBuffer()});
       }
       showUser(client);
       return;
