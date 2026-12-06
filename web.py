@@ -231,8 +231,8 @@ class WebApp:
         if demo_client and (not self.demo or self.demo.run_id != demo_client[1]):
             demo_client = None
         if method == 'POST' and path == '/api/demo/client-login':
-            if username != 'admin' or not self.demo:
-                return self.response(403, {'error': '需要管理员启动演示。'})
+            if not self.demo:
+                return self.response(503, {'error': '演示服务尚未启动。'})
             try:
                 slot = int(query.get('slot', ['-1'])[0])
             except ValueError:

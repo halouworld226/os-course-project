@@ -36,7 +36,7 @@ def run(server):
             clients = []
             for i, name in enumerate(('alice', 'bob', 'alice', 'bob')):
                 login_body = json.dumps({'username': name, 'password': 'demo123'}).encode()
-                code, _, reply = app.dispatch('POST', f'/api/demo/client-login?slot={i}&run={data["run_id"]}', admin, login_body)
+                code, _, reply = app.dispatch('POST', f'/api/demo/client-login?slot={i}&run={data["run_id"]}', {}, login_body)
                 assert code == 200, reply
                 client = json.loads(reply)
                 assert client['username'] == name and client['role'] == 'user'
