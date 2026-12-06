@@ -6,12 +6,11 @@ from pathlib import Path
 import secrets
 import subprocess
 import threading
-from concurrent.futures import ThreadPoolExecutor
 
 from client import request
 
 
-USERS = ('alice', 'bob', 'admin', 'alice')
+USERS = ('alice', 'bob', 'alice', 'bob')
 
 
 class ProcessDemo:
@@ -24,6 +23,7 @@ class ProcessDemo:
         self.log = None
         self.port = None
         self.jobs = []
+        self.run_id = None
 
     def send(self, command, payload=None, user='admin'):
         return request(self.port, 'AUTH ' + user + ' demo123\n' + command, payload)
@@ -46,7 +46,7 @@ class ProcessDemo:
 
     def start(self, sources, operation):
         with self.lock:
-            if self.process and any(j['status']['state'] not in ('complete', 'failed') for j in self.snapshot()['jobs']):
+            if self.process and any(j['status'] is None or j['status']['state'] not in ('complete', 'failed') for j in self.snapshot()['jobs']):
                 raise ValueError('当前演示正在进行，请等待完成。')
             if operation not in ('grayscale', 'invert') or len(sources) != 4:
                 raise ValueError('请选择处理方式和四张 PPM 图片。')
@@ -57,6 +57,7 @@ class ProcessDemo:
                    ((int.from_bytes(e[22:26], 'little') + 63)//64) for e in expected) < 32:
                 raise ValueError('四张图片合计至少需要 32 个图块。')
             self.close()
+            self.run_id = secrets.token_hex(12)
             directory = self.directory / secrets.token_hex(8)
             directory.mkdir(parents=True)
             self.log = (directory / 'server.log').open('wb')
@@ -71,17 +72,37 @@ class ProcessDemo:
                 if not line.startswith('PORT '):
                     raise ValueError('C++ 服务启动失败。')
                 self.port = int(line[5:])
-                # Each submission creates its own TCP connection and authenticated client identity.
-                with ThreadPoolExecutor(max_workers=4) as pool:
-                    futures = [pool.submit(self.send, 'ENQUEUE ' + operation.upper(), image, USERS[i])
-                               for i, image in enumerate(sources)]
-                    ids = [future.result().decode('ascii') for future in futures]
-                self.jobs = [{'id': ids[i], 'user': USERS[i], 'expected': expected[i],
-                              'result': None, 'verification': None} for i in range(4)]
+                self.operation = operation
+                self.jobs = [{'id': None, 'user': USERS[i], 'source': sources[i], 'expected': expected[i],
+                              'result': None, 'verification': None, 'submitting': False} for i in range(4)]
                 return self.snapshot()
             except Exception:
                 self.close()
                 raise
+
+    def submit(self, index, source):
+        with self.lock:
+            if not self.process or index not in range(4) or len(self.jobs) != 4:
+                raise ValueError('演示客户端尚未就绪。')
+            record = self.jobs[index]
+            if record['id']:
+                return record['id']
+            if source != record['source']:
+                raise ValueError('客户端提交的图片与选定图片不一致。')
+            if record['submitting']:
+                raise ValueError('客户端正在提交图片。')
+            record['submitting'] = True
+            user, operation = record['user'], self.operation
+        try:
+            job_id = self.send('ENQUEUE ' + operation.upper(), source, user).decode('ascii')
+        except Exception:
+            with self.lock:
+                record['submitting'] = False
+            raise
+        with self.lock:
+            record['id'] = job_id
+            record['submitting'] = False
+            return job_id
 
     def snapshot(self):
         with self.lock:
@@ -90,6 +111,9 @@ class ProcessDemo:
             queues = json.loads(self.send('QUEUES'))
             jobs = []
             for record in self.jobs:
+                if not record['id']:
+                    jobs.append({'status': None, 'user': record['user'], 'verification': None})
+                    continue
                 status = json.loads(self.send('STATUS ' + record['id'], user=record['user']))
                 if status['state'] == 'complete' and record['verification'] is None:
                     record['result'] = self.send('GET ' + record['id'], user=record['user'])
@@ -102,10 +126,10 @@ class ProcessDemo:
                         'actual_sha256': hashlib.sha256(actual).hexdigest()}
                 jobs.append({'status': status, 'user': record['user'],
                              'verification': record['verification']})
-            states = [j['status']['state'] for j in jobs]
+            states = [j['status']['state'] if j['status'] else 'queued' for j in jobs]
             state = 'complete' if states and all(s == 'complete' for s in states) else \
                     'failed' if 'failed' in states else 'running'
-            return {'state': state, 'jobs': jobs, 'queues': queues}
+            return {'state': state, 'jobs': jobs, 'queues': queues, 'run_id': self.run_id}
 
     def terminate(self, pid):
         with self.lock:
@@ -145,3 +169,4 @@ class ProcessDemo:
                 self.log = None
             self.port = None
             self.jobs = []
+            self.run_id = None

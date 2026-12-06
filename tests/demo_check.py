@@ -1,5 +1,6 @@
 """Four TCP clients, four jobs, one worker pool, automatic recovery."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import sys
@@ -13,7 +14,7 @@ from web import WebApp, ppm_to_bmp
 
 def run(server):
     with tempfile.TemporaryDirectory() as directory:
-        app = WebApp(lambda *args: b'', directory)
+        app = WebApp(lambda command, payload=None: b'{"jobs":[]}' if command.endswith('\nLIST') else b'', directory)
         app.demo = ProcessDemo(server, directory, ppm_to_bmp)
         app.sessions.update(admin='admin', user='alice')
         admin = {'Cookie': 'os_session=admin'}
@@ -22,16 +23,42 @@ def run(server):
         body = json.dumps({'operation': 'grayscale', 'images':
                            [base64.b64encode(image).decode() for image in images]}).encode()
         try:
+            assert app.dispatch('GET', '/?demo_slot=0', {}, b'')[2] == app.dispatch('GET', '/', {}, b'')[2]
             assert app.dispatch('POST', '/api/demo/start', user, body)[0] == 403
             assert app.dispatch('GET', '/api/demo', {}, b'')[0] == 401
             code, _, reply = app.dispatch('POST', '/api/demo/start', admin, body)
             assert code == 202, reply
             data = json.loads(reply)
             assert len(data['jobs']) == 4
-            ids = [j['status']['job_id'] for j in data['jobs']]
-            assert len(set(ids)) == 4
-            assert [j['user'] for j in data['jobs']] == ['alice', 'bob', 'admin', 'alice']
+            assert all(j['status'] is None for j in data['jobs'])
+            assert [j['user'] for j in data['jobs']] == ['alice', 'bob', 'alice', 'bob']
             assert app.dispatch('POST', '/api/demo/start', admin, body)[0] == 409
+            clients = []
+            for i, name in enumerate(('alice', 'bob', 'alice', 'bob')):
+                login_body = json.dumps({'username': name, 'password': 'demo123'}).encode()
+                code, _, reply = app.dispatch('POST', f'/api/demo/client-login?slot={i}&run={data["run_id"]}', {}, login_body)
+                assert code == 200, reply
+                client = json.loads(reply)
+                assert client['username'] == name and client['role'] == 'user'
+                clients.append({'X-Demo-Token': client['token']})
+            assert app.dispatch('GET', '/api/jobs', clients[0], b'')[0] == 200
+            assert json.loads(app.dispatch('GET', '/api/jobs', clients[0], b'')[2])['jobs'] == []
+            assert app.dispatch('GET', '/api/demo', clients[0], b'')[0] == 403
+            assert app.dispatch('POST', '/api/demo/submit', clients[0], images[1])[0] == 409
+            assert app.dispatch('POST', '/api/demo/client-login?slot=0&run=wrong', admin,
+                                json.dumps({'username': 'alice', 'password': 'demo123'}).encode())[0] == 409
+            assert app.dispatch('POST', f'/api/demo/client-login?slot=0&run={data["run_id"]}', {}, b'[]')[0] == 401
+            assert app.dispatch('POST', f'/api/demo/client-login?slot=0&run={data["run_id"]}', {},
+                                b'{"username":"alice","password":123}')[0] == 401
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                replies = list(pool.map(lambda i: app.dispatch('POST', '/api/demo/submit', clients[i],
+                    app.dispatch('GET', '/api/demo/source', clients[i], b'')[2]), range(4)))
+            assert all(code == 202 for code, _, _ in replies), replies
+            ids = [json.loads(reply)['job_id'] for _, _, reply in replies]
+            assert len(set(ids)) == 4
+            assert app.dispatch('POST', '/api/demo/submit', clients[0], images[0])[0] == 202
+            assert app.dispatch('GET', '/api/jobs/demo-1', clients[0], b'')[0] == 403
+            data = app.demo.snapshot()
             deadline = time.monotonic() + 45
             observed = set()
             while data['state'] != 'complete':

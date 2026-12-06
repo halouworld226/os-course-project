@@ -1,4 +1,10 @@
 const $ = (selector) => document.querySelector(selector);
+const demoSlot = new URLSearchParams(location.search).get('demo_slot');
+const demoRun = new URLSearchParams(location.search).get('demo_run');
+let demoToken = null;
+function assetUrl(path) {
+  return demoToken ? `${path}?demo_token=${encodeURIComponent(demoToken)}` : path;
+}
 let currentUser = null;
 let currentTicket = null;
 let currentJob = null;
@@ -35,7 +41,7 @@ function tileImage(ticket, tileId) {
   if (!entry.image && !entry.pending && Date.now() >= entry.retryAt) {
     entry.pending = true;
     const user = currentUser;
-    imageQueue.run(`/api/jobs/${ticket}/tiles/${tileId}`).then(image => {
+    imageQueue.run(assetUrl(`/api/jobs/${ticket}/tiles/${tileId}`)).then(image => {
       entry.image = image;
       entry.pending = false;
       if (currentUser === user && currentJob?.ticket === ticket) drawGrid();
@@ -60,7 +66,8 @@ function message(text) {
 }
 
 async function api(path, options = {}) {
-  const response = await fetch(path, options);
+  const headers = demoToken ? {...options.headers, 'X-Demo-Token': demoToken} : options.headers;
+  const response = await fetch(path, {...options, headers});
   const value = await response.json();
   if (!response.ok) throw new Error(value.error || '请求失败');
   return value;
@@ -107,13 +114,20 @@ function showUser(user) {
   selectedInodeId = 0;
   currentUser = user;
   $('#demo-panel').hidden = user?.role !== 'admin';
+  $('#submit-panel').hidden = false;
   $('#login').hidden = Boolean(user);
   $('#workspace').hidden = !user;
   $('#identity').replaceChildren();
   if (user) {
     $('#identity').append(node('span', `${user.username} · ${user.role === 'admin' ? '管理员' : '普通用户'}`));
     const logout = node('button', '退出');
-    logout.onclick = async () => { await api('/api/logout', {method:'POST'}); currentTicket = null; currentJob = null; showUser(null); };
+    logout.onclick = async () => {
+      await api('/api/logout', {method:'POST'});
+      demoToken = null;
+      currentTicket = null;
+      currentJob = null;
+      showUser(null);
+    };
     $('#identity').append(logout);
     refresh().catch(error => message(error.message));
   }
@@ -369,7 +383,7 @@ function renderJob(job) {
   $('#job-details').textContent = job.error || (status ? `${job.owner} · ${job.job_id} · ${status.tile_complete}/${status.tile_total} 块已提交` : `${job.owner} · 提交处理中`);
   $('#processing').hidden = !['processing','queued','running'].includes(job.state);
   $('#empty').hidden = ['processing','queued','running','complete'].includes(job.state);
-  $('#cancel-job').hidden = !job.job_id || !['queued', 'running'].includes(job.state);
+  $('#cancel-job').hidden = job.ticket.startsWith('demo-') || !job.job_id || !['queued', 'running'].includes(job.state);
   $('#empty').textContent = job.state === 'cancelled' ? '作业已取消，临时文件已清理。' : '上传图片，或从左侧选择已完成的作业。';
   $('#preview-wrap').hidden = !status || job.state === 'cancelled';
   $('#heatmap-panel').hidden = !status || job.state === 'cancelled';
@@ -392,7 +406,7 @@ function renderJob(job) {
   if (job.state === 'complete') {
     const base = `/api/jobs/${job.ticket}`;
     $('#preview').onload = drawGrid;
-    $('#preview').src = `${base}/preview`;
+    $('#preview').src = assetUrl(`${base}/preview`);
     const source = $('#source-preview');
     const compare = $('#compare-image');
     compare.disabled = true;
@@ -400,8 +414,8 @@ function renderJob(job) {
       if (currentJob?.ticket === job.ticket) { compare.disabled = false; drawGrid(); }
     };
     source.onerror = () => { if (currentJob?.ticket === job.ticket) message('原图加载失败'); };
-    source.src = `${base}/source`;
-    $('#download').href = `${base}/download`;
+    source.src = assetUrl(`${base}/source`);
+    $('#download').href = assetUrl(`${base}/download`);
   }
   renderHistory();
   renderTimeline();
@@ -612,7 +626,13 @@ $('#compare-image').onclick = () => {
 
 $('#login-form').onsubmit = async event => {
   event.preventDefault();
-  try { showUser(await api('/api/login', {method:'POST', body:JSON.stringify(Object.fromEntries(new FormData(event.target)))})); }
+  try {
+    const path = demoSlot === null ? '/api/login' :
+      `/api/demo/client-login?slot=${encodeURIComponent(demoSlot)}&run=${encodeURIComponent(demoRun || '')}`;
+    const client = await api(path, {method:'POST', body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
+    if (demoSlot !== null) demoToken = client.token;
+    showUser(client);
+  }
   catch (error) { message(error.message); }
 };
 $('#submit-form').onsubmit = async event => {
@@ -689,4 +709,43 @@ document.querySelectorAll('.info-tip').forEach(tip => {
 });
 window.addEventListener('scroll', () => { if (activeInfoTip) hideInfoTooltip(activeInfoTip); }, true);
 setInterval(() => { if (currentUser) refresh().catch(error => message(error.message)); }, 2000);
-api('/api/me').then(showUser).catch(() => showUser(null));
+async function initialize() {
+  if (demoSlot === null) {
+    api('/api/me').then(showUser).catch(() => showUser(null));
+    return;
+  }
+  const slot = Number(demoSlot);
+  if (!Number.isInteger(slot) || slot < 0 || slot > 3) {
+    message('客户端编号无效。');
+    return;
+  }
+  document.title = `客户端 ${slot + 1} · 并行图像实验台`;
+  $('#login').hidden = true;
+  const username = ['alice', 'bob', 'alice', 'bob'][slot];
+  $('#login-form').elements.namedItem('username').value = username;
+  while (true) {
+    try {
+      const response = await fetch(`/api/demo/client-login?slot=${slot}&run=${encodeURIComponent(demoRun || '')}`, {
+        method: 'POST', body: JSON.stringify({username, password: 'demo123'})
+      });
+      if (response.status === 409) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        continue;
+      }
+      const client = await response.json();
+      if (!response.ok) throw Error(client.error || '客户端登录失败');
+      demoToken = client.token;
+      if (!(await api('/api/jobs')).jobs.some(job => job.ticket === `demo-${slot}`)) {
+        const sourceResponse = await fetch('/api/demo/source', {headers: {'X-Demo-Token': demoToken}});
+        if (!sourceResponse.ok) throw Error('客户端图片加载失败');
+        await api('/api/demo/submit', {method: 'POST', body: await sourceResponse.arrayBuffer()});
+      }
+      showUser(client);
+      return;
+    } catch (error) {
+      message(error.message);
+      return;
+    }
+  }
+}
+initialize();

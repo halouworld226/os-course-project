@@ -60,9 +60,9 @@ Inputs are binary P6 PPM, maximum channel 255, dimensions 1–2048. Implemented 
 Demo accounts use fixed local passwords. This is a local course demonstration, not a public Internet service. Server-crash resumption, device/power-loss durability, LRU and full-image backup/restore are optional extensions, not implemented claims. Normal completed-job persistence is implemented and tested.
 # 管理员四进程演示
 
-登录 admin 后，在主页的“四进程故障恢复演示”区域分别选择四张不同的 P6 PPM 图片，再选择处理方式并点击“启动四个客户端与并行处理”。未选图片时依次使用 `samples/normal.ppm`、`normal-2.ppm`、`normal-3.ppm`、`normal-4.ppm`，四张均为 512×512 的不同图像。主页打开四个只读观察窗口，每个窗口对应一个独立 TCP 客户端、一个作业和一张图片。演示账号依次为 alice、bob、admin、alice；第四个客户端是 alice 的独立连接。再次演示时复用这四个窗口。首次使用时允许本站弹出窗口。
+登录 admin 后，滚动到管理员页面底部的“多客户端并发测试”，分别选择四张不同的 P6 PPM 图片，选择处理方式并点击“启动多客户端”。未选图片时依次使用 `samples/normal.ppm`、`normal-2.ppm`、`normal-3.ppm`、`normal-4.ppm`。页面打开四个普通用户界面，依次使用 alice、bob、alice、bob 测试账号。每个窗口取得自己的客户端会话，领取对应图片，再自行上传并提交作业；网页服务为每次提交建立独立的 C++ TCP 连接。再次演示时复用这四个窗口。首次使用时允许本站弹出窗口。
 
-演示启动独立的 C++ TCP 服务和共享的四个真实工作进程，数据保存在网页数据目录下的 `process-demos/`。四个客户端同时提交四个作业，调度器按队列把图块分给空闲进程，工作进程会在不同作业之间流动。演示进程每块延时 350 毫秒；一个作业处理到约一半时，调度器自动终止一个真实工作进程，随后补进程并重新派发图块。每次演示自动中断一次，四张图片合计至少包含 32 个图块。四个窗口分别显示本作业的图块、实际处理 PID、逐像素比较和 PPM 下载。自动中断由演示服务的 `OS_DEMO_AUTO_HALF=1` 开启，普通服务保持原有行为。
+演示启动独立的 C++ TCP 服务和共享的四个真实工作进程，数据保存在网页数据目录下的 `process-demos/`。四个客户端各自提交作业，调度器按队列把图块分给空闲进程，工作进程会在不同作业之间流动。演示进程每块延时 350 毫秒；一个作业处理到约一半时，调度器自动终止一个真实工作进程，随后补进程并重新派发图块。每次演示自动中断一次，四张图片合计至少包含 32 个图块。四个窗口各自显示作业图块、实际处理 PID 和结果下载。演示服务使用 `OS_DEMO_AUTO_HALF=1` 自动触发中断。
 
 该演示按课程指引 2.2、2.4、2.5 节展示四个工作进程、故障恢复和真实状态。Linux 验收时使用 Linux 编译的服务程序；网页启动参数 `--server` 指向演示所用的本地 C++ 可执行文件。原有 TCP 多客户端演示继续使用下文流程。
 

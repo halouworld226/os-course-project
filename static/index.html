@@ -23,7 +23,7 @@
       <div class="intro"><div><h1>图像处理与执行记录</h1></div><a class="button secondary" href="/api/sample" download>下载示例 PPM</a></div>
       <div class="layout">
         <aside>
-          <section class="panel"><h2>提交作业</h2><form id="submit-form">
+          <section id="submit-panel" class="panel"><h2>提交作业</h2><form id="submit-form">
             <label>原图（可多选） <span class="info-tip" tabindex="0" title="一次最多选择 8 张 P6 PPM 图片；每张最大 16 MiB，宽高不超过 2048 像素。">i</span><input name="image" type="file" accept=".ppm,image/x-portable-pixmap" multiple required></label>
             <label>处理操作<select name="operation"><option value="grayscale">灰度化</option><option value="invert">反色</option></select></label>
             <label>优先级<select name="priority"><option value="normal">普通</option><option value="high">高</option></select></label>
@@ -41,6 +41,14 @@
             <div id="heatmap-panel" hidden><div class="heatmap-head"><h3>图块处理热力图 <span id="heatmap-info" class="info-tip" tabindex="0" title="每格是一块图像。耗时模式用黄色深浅表示处理时间；工作进程模式用不同颜色区分 PID，同一颜色越深表示耗时越长。灰色表示等待。悬停查看图块细节。">i</span></h3><select id="heatmap-mode" aria-label="热力图显示模式"><option value="duration">处理耗时</option><option value="worker">工作进程</option></select></div><div id="heatmap" aria-label="图块处理热力图"></div><div id="heatmap-legend"></div></div>
             <div id="empty" class="empty">上传图片，或从左侧选择已完成的作业。</div>
           </section>
+          <section id="inodes-panel" class="panel" hidden><div class="section-title"><h2>文件系统 <span class="info-tip" tabindex="0" title="磁盘镜像由超级块、两份元数据和数据区组成；结构图按磁盘顺序排列，宽度便于阅读。inode 记录文件或目录，数据块保存文件内容。点击目录或文件查看占用；下方可展开 inode 分配图。">i</span></h2><span id="inode-summary" class="small muted"></span></div>
+            <div class="fs-metrics"><div class="fs-metric"><div><strong>inode</strong><span id="inode-usage"></span></div><progress id="inode-progress" max="100" value="0"></progress></div><div class="fs-metric"><div><strong>数据块</strong><span id="block-usage"></span></div><progress id="block-progress" max="100" value="0"></progress></div></div>
+            <div id="fs-layout" class="fs-layout" aria-label="磁盘镜像布局"></div>
+            <div class="fs-browser"><div><h3>目录与文件</h3><div id="fs-tree" class="fs-tree"></div></div><div><h3>选中项</h3><div id="fs-detail" class="fs-detail"></div></div></div>
+            <details class="inode-details" open><summary>inode 分配图</summary><div class="inode-map-head"><span id="inode-map-summary" class="small muted"></span><select id="inode-range" aria-label="inode 分配图范围"><option value="used">已用范围</option><option value="all">全部 inode</option></select></div><canvas id="inode-map" width="1024" height="192" aria-label="inode 分配图"></canvas></details>
+          </section>
+          <section class="panel"><div class="section-title"><h2>工作进程时间线 <span id="timeline-info" class="info-tip" tabindex="0" title="每段对应一次图块处理。青绿：已完成；黄色：处理中；红色：进程中断；深黄：重试完成。悬停查看耗时，点击查看图块记录。">i</span></h2></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
+          <section class="panel"><div class="section-title"><h2>图块尝试历史</h2><select id="tile-select" aria-label="选择图块"><option value="">全部图块</option></select></div><div class="table-scroll history-scroll"><table><thead><tr><th>图块</th><th>尝试</th><th>PID</th><th>事件</th><th>时间</th></tr></thead><tbody id="history"></tbody></table></div></section>
           <section id="demo-panel" class="panel" hidden>
             <div class="section-title"><h2>多客户端并发测试</h2></div>
             <div class="demo-fields">
@@ -52,14 +60,6 @@
               <div class="demo-action"><button id="demo-start">启动多客户端</button><p id="demo-message" role="status"></p></div>
             </div>
           </section>
-          <section id="inodes-panel" class="panel" hidden><div class="section-title"><h2>文件系统 <span class="info-tip" tabindex="0" title="磁盘镜像由超级块、两份元数据和数据区组成；结构图按磁盘顺序排列，宽度便于阅读。inode 记录文件或目录，数据块保存文件内容。点击目录或文件查看占用；下方可展开 inode 分配图。">i</span></h2><span id="inode-summary" class="small muted"></span></div>
-            <div class="fs-metrics"><div class="fs-metric"><div><strong>inode</strong><span id="inode-usage"></span></div><progress id="inode-progress" max="100" value="0"></progress></div><div class="fs-metric"><div><strong>数据块</strong><span id="block-usage"></span></div><progress id="block-progress" max="100" value="0"></progress></div></div>
-            <div id="fs-layout" class="fs-layout" aria-label="磁盘镜像布局"></div>
-            <div class="fs-browser"><div><h3>目录与文件</h3><div id="fs-tree" class="fs-tree"></div></div><div><h3>选中项</h3><div id="fs-detail" class="fs-detail"></div></div></div>
-            <details class="inode-details" open><summary>inode 分配图</summary><div class="inode-map-head"><span id="inode-map-summary" class="small muted"></span><select id="inode-range" aria-label="inode 分配图范围"><option value="used">已用范围</option><option value="all">全部 inode</option></select></div><canvas id="inode-map" width="1024" height="192" aria-label="inode 分配图"></canvas></details>
-          </section>
-          <section class="panel"><div class="section-title"><h2>工作进程时间线 <span id="timeline-info" class="info-tip" tabindex="0" title="每段对应一次图块处理。青绿：已完成；黄色：处理中；红色：进程中断；深黄：重试完成。悬停查看耗时，点击查看图块记录。">i</span></h2></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
-          <section class="panel"><div class="section-title"><h2>图块尝试历史</h2><select id="tile-select" aria-label="选择图块"><option value="">全部图块</option></select></div><div class="table-scroll history-scroll"><table><thead><tr><th>图块</th><th>尝试</th><th>PID</th><th>事件</th><th>时间</th></tr></thead><tbody id="history"></tbody></table></div></section>
         </div>
       </div>
     </div>
