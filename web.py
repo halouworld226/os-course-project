@@ -245,8 +245,11 @@ class WebApp:
                 credentials = json.loads(body)
             except (ValueError, TypeError):
                 credentials = {}
+            if not isinstance(credentials, dict):
+                credentials = {}
+            password = credentials.get('password', '')
             if (credentials.get('username') != self.demo.jobs[slot]['user'] or
-                    not secrets.compare_digest(credentials.get('password', ''), PASSWORD)):
+                    not isinstance(password, str) or not secrets.compare_digest(password, PASSWORD)):
                 return self.response(401, {'error': '测试账号或密码错误。'})
             token = secrets.token_urlsafe(32)
             self.demo_clients[token] = (slot, self.demo.run_id)

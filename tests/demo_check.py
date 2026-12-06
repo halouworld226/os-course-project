@@ -47,6 +47,9 @@ def run(server):
             assert app.dispatch('POST', '/api/demo/submit', clients[0], images[1])[0] == 409
             assert app.dispatch('POST', '/api/demo/client-login?slot=0&run=wrong', admin,
                                 json.dumps({'username': 'alice', 'password': 'demo123'}).encode())[0] == 409
+            assert app.dispatch('POST', f'/api/demo/client-login?slot=0&run={data["run_id"]}', {}, b'[]')[0] == 401
+            assert app.dispatch('POST', f'/api/demo/client-login?slot=0&run={data["run_id"]}', {},
+                                b'{"username":"alice","password":123}')[0] == 401
             with ThreadPoolExecutor(max_workers=4) as pool:
                 replies = list(pool.map(lambda i: app.dispatch('POST', '/api/demo/submit', clients[i],
                     app.dispatch('GET', '/api/demo/source', clients[i], b'')[2]), range(4)))
