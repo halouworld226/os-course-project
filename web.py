@@ -343,7 +343,7 @@ class WebApp:
                 return self.response(200, self.demo.jobs[slot]['source'], 'image/x-portable-pixmap')
             if method == 'POST' and path == '/api/demo/submit':
                 try:
-                    job_id = self.demo.submit(slot, body)
+                    job_id = self.demo.submit(slot, body, run_id=demo_client[1])
                     if self.demo.sender:
                         with self.lock:
                             ticket = 'cpp-' + job_id
@@ -392,6 +392,13 @@ class WebApp:
             if not self.demo:
                 return self.response(503, {'error': '请使用 --server 指定本地 C++ 程序。'})
             try:
+                if method == 'POST' and path == '/api/demo/reset':
+                    supplied = json.loads(body) if body else {}
+                    if not isinstance(supplied, dict) or not isinstance(supplied.get('run_id'), str):
+                        return self.response(400, {'error': '请提供当前 run_id。'})
+                    result = self.demo.reset(supplied['run_id'])
+                    self.demo_clients.clear()
+                    return self.response(200, result)
                 if path == '/api/demo/settings' and method in ('GET', 'POST'):
                     if method == 'POST':
                         supplied = json.loads(body)
