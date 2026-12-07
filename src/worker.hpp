@@ -13,7 +13,7 @@ public:
     Worker& operator=(const Worker&) = delete;
 
     unsigned long pid() const;
-    Bytes process(Operation operation, const Bytes& rgb, bool inject_failure = false);
+    Bytes process(Operation operation, const Bytes& rgb, bool inject_failure = false, unsigned delay_ms = 2001);
     void terminate();
     void finish();
 

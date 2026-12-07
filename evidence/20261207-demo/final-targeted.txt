@@ -1,0 +1,6 @@
+PASS: live status refresh, immutable terminal cache, diagnostics eviction and new demo run
+PASS shared demo backend, strict settings validation, isolation, exact pixels and priority scenario
+PASS: actual attempt pairing, live duration, stable PID palette, honest continuous scale
+PASS: true idle PIDs, stable slots, configured worker count and PID replacement
+PASS: replacement and historical worker PID colors stay distinct
+PASS: terminal jobs with unrecorded ends stop live elapsed estimates

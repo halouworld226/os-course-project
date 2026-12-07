@@ -266,6 +266,9 @@ public:
         return Bytes(json.begin(), json.end());
     }
 
+    unsigned delay() const { return scheduler_->delay(); }
+    void set_delay(unsigned milliseconds) { scheduler_->set_delay(milliseconds); }
+
     bool terminate(unsigned long pid) { return scheduler_->terminate_worker(pid); }
 
     Bytes queues() {
@@ -372,6 +375,18 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
             const auto value = json.str();
             reply.assign(value.begin(), value.end());
 #endif
+        } else if (command == "CONFIG" || command.rfind("DELAY ", 0) == 0) {
+            if (user != "admin") throw std::runtime_error("administrator required");
+            if (command != "CONFIG") {
+                unsigned delay = 0;
+                const auto value = std::string_view(command).substr(6);
+                const auto parsed = std::from_chars(value.data(), value.data() + value.size(), delay);
+                if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() || delay > 2000)
+                    throw std::runtime_error("delay must be 0..2000");
+                service.set_delay(delay);
+            }
+            const auto json = "{\"delay_ms\":" + std::to_string(service.delay()) + "}";
+            reply.assign(json.begin(), json.end());
         } else if (command == "ACTIVE") {
             if (user != "admin") throw std::runtime_error("administrator required");
             reply = service.active();
