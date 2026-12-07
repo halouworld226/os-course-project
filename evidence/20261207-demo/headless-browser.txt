@@ -1,0 +1,1 @@
+PASS: real headless browser login, four workers, priority overlap, live timeline, manual kill recovery, heatmap contrast/legend and linked tile selection; no JS exceptions

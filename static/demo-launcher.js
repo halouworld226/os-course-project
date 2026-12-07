@@ -23,7 +23,9 @@
     starting = true;
     button.disabled = true;
     const message = document.getElementById('demo-message');
-    message.textContent = '正在启动演示服务并打开四个客户端窗口…';
+    message.textContent = '正在向共用服务提交演示，并打开四个客户端窗口…';
+    const links = document.getElementById('demo-links');
+    links.replaceChildren();
     try {
       const width = Math.floor(screen.availWidth / 2);
       const height = Math.floor(screen.availHeight / 2);
@@ -32,7 +34,7 @@
           windows[i] = window.open('about:blank', `os-client-${i}`,
             `popup,width=${width},height=${height},left=${(i%2)*width},top=${Math.floor(i/2)*height}`);
         }
-        if (!windows[i]) throw Error('请允许本站弹出窗口，再点击启动。');
+        if (!windows[i]) continue;
         if (windows[i].location.href === 'about:blank') {
           windows[i].document.body.textContent = `客户端 ${i + 1} 正在等待启动…`;
         }
@@ -50,10 +52,16 @@
       if (!response.ok) throw Error(data.error || '演示启动失败');
       if (data.jobs?.length !== 4) throw Error('服务未准备好四个客户端');
       if (!data.run_id) throw Error('服务未返回演示编号');
-      windows.forEach((client, index) => {
-        client.location.href = `/?demo_slot=${index}&demo_run=${encodeURIComponent(data.run_id)}`;
-      });
-      message.textContent = '四个客户端正在分别登录并提交图片。';
+      for (let index = 0; index < 4; index++) {
+        const url = `/?demo_slot=${index}&demo_run=${encodeURIComponent(data.run_id)}`;
+        const client = windows[index];
+        if (client && !client.closed) client.location.href = url;
+        const link = document.createElement('a');
+        link.href = url; link.target = '_blank'; link.rel = 'noopener';
+        link.textContent = `打开客户端 ${index + 1}`; links.append(link);
+      }
+      message.textContent = '四个客户端正在分别登录并提交图片；主页面队列与共用时间轴同步显示。若窗口被拦截，请使用下方链接。';
+      if (typeof refresh === 'function') refresh().catch(error => { message.textContent = error.message; });
       // Stay disabled until this run ends. A single click owns exactly four windows.
       while (true) {
         await new Promise(resolve => setTimeout(resolve, 1000));
@@ -61,7 +69,7 @@
         const state = await stateResponse.json();
         if (!stateResponse.ok) throw Error(state.error || '状态查询失败');
         if (state.state === 'complete' || state.state === 'failed') {
-          message.textContent = state.jobs?.every(job => job.verification?.passed) ? '四张图片处理完成，拼图校验通过。' : '演示结束，请查看各客户端结果。';
+          message.textContent = state.jobs?.every(job => job.verification?.passed) ? '四张图片处理完成，拼图校验通过；主页面可查看全部执行记录。' : '演示结束，请查看各客户端结果。';
           break;
         }
       }

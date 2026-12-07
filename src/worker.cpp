@@ -61,6 +61,17 @@ struct PipeEnd {
 };
 
 #ifdef _WIN32
+struct WorkerJob {
+    HANDLE handle = CreateJobObjectW(nullptr, nullptr);
+    WorkerJob() {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (!handle || !SetInformationJobObject(handle, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
+            throw std::runtime_error("cannot create worker cleanup job");
+    }
+    ~WorkerJob() { CloseHandle(handle); }
+};
+
 struct ProcessAttributes {
     LPPROC_THREAD_ATTRIBUTE_LIST list = nullptr;
 
@@ -200,11 +211,19 @@ Worker::Worker(const std::filesystem::path& executable) : state_(std::make_uniqu
     startup.StartupInfo.hStdOutput = child_output.handle;
     startup.StartupInfo.hStdError = child_error.handle;
     startup.lpAttributeList = attributes.list;
+    static WorkerJob worker_job;
     PROCESS_INFORMATION process{};
     auto command = L"\"" + executable.wstring() + L"\" --worker";
     if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, TRUE,
-                        EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr,
+                        EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED, nullptr, nullptr,
                         &startup.StartupInfo, &process)) throw std::runtime_error("cannot start worker process");
+    if (!AssignProcessToJobObject(worker_job.handle, process.hProcess)) {
+        TerminateProcess(process.hProcess, 99);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        throw std::runtime_error("cannot assign worker cleanup job");
+    }
+    ResumeThread(process.hThread);
     CloseHandle(process.hThread);
     state_->process = process.hProcess;
     state_->pid = process.dwProcessId;
@@ -245,10 +264,12 @@ void Worker::terminate() {
 #endif
 }
 
-Bytes Worker::process(Operation operation, const Bytes& rgb, bool inject_failure) {
+Bytes Worker::process(Operation operation, const Bytes& rgb, bool inject_failure, unsigned delay_ms) {
     Bytes request;
-    request.reserve(1 + rgb.size());
+    request.reserve(3 + rgb.size());
     request.push_back(static_cast<std::uint8_t>(operation) | (inject_failure ? 128 : 0));
+    request.push_back(static_cast<std::uint8_t>(delay_ms >> 8));
+    request.push_back(static_cast<std::uint8_t>(delay_ms));
     request.insert(request.end(), rgb.begin(), rgb.end());
     write_frame([&](auto* data, auto size) { return write_pipe(state_->request.handle, data, size); }, request);
     if (inject_failure) terminate();
@@ -278,12 +299,15 @@ int worker_main() {
             }
         }
         Bytes tile;
-        while (read_frame(input, tile, 1 + tile_edge * tile_edge * 3)) {
-            if (tile.size() < 4) throw std::runtime_error("missing operation or RGB pixel");
+        while (read_frame(input, tile, 3 + tile_edge * tile_edge * 3)) {
+            if (tile.size() < 6) throw std::runtime_error("missing operation or RGB pixel");
             const auto operation = static_cast<Operation>(tile.front() & 127);
             if (tile.front() & 128) std::this_thread::sleep_for(std::chrono::milliseconds(100));
-            tile.erase(tile.begin());
-            if (delay_ms) std::this_thread::sleep_for(std::chrono::milliseconds(delay_ms));
+            const unsigned requested_delay = (static_cast<unsigned>(tile[1]) << 8) | tile[2];
+            const unsigned task_delay = requested_delay == 2001 ? delay_ms : requested_delay;
+            if (task_delay > 2000) throw std::runtime_error("invalid tile delay");
+            tile.erase(tile.begin(), tile.begin() + 3);
+            if (task_delay) std::this_thread::sleep_for(std::chrono::milliseconds(task_delay));
             process_pixels(operation, tile);
             write_frame(output, tile);
             if (std::fflush(stdout) != 0) return 1;
