@@ -65,6 +65,7 @@ def main():
         run([sys.executable, ROOT / "tests/demo_termination_check.py", server])
         run([sys.executable, ROOT / "tests/shared_demo_check.py", server])
         run([sys.executable, ROOT / "tests/demo_terminal_check.py"])
+        run([sys.executable, ROOT / "tests/demo_restart_check.py", server])
         run([sys.executable, ROOT / "tests/windows_cleanup_check.py", server])
         run([sys.executable, ROOT / "tests/web_smoke.py", server, "--session"])
         run([sys.executable, ROOT / "tests/web_priority_check.py", server])
