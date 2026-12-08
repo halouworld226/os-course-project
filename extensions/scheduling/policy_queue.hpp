@@ -9,13 +9,38 @@
 #include <list>
 #include <type_traits>
 #include <utility>
+#include <chrono>
+#include <charconv>
 namespace os_ext {
-enum class SchedulingPolicy { Priority, Fifo, RoundRobin };
+enum class SchedulingPolicy { Priority, Fifo, RoundRobin, Aging };
 inline SchedulingPolicy parse_scheduling_policy(const std::string& value) {
     if (value.empty() || value == "priority") return SchedulingPolicy::Priority;
     if (value == "fifo") return SchedulingPolicy::Fifo;
     if (value == "round_robin") return SchedulingPolicy::RoundRobin;
-    throw std::invalid_argument("OS_SCHED_POLICY must be priority, fifo, or round_robin");
+    if (value == "aging") return SchedulingPolicy::Aging;
+    throw std::invalid_argument("OS_SCHED_POLICY must be priority, fifo, round_robin, or aging");
+}
+inline const char* scheduling_policy_name(SchedulingPolicy policy) {
+    switch (policy) {
+    case SchedulingPolicy::Priority: return "priority";
+    case SchedulingPolicy::Fifo: return "fifo";
+    case SchedulingPolicy::RoundRobin: return "round_robin";
+    case SchedulingPolicy::Aging: return "aging";
+    }
+    throw std::invalid_argument("invalid scheduling policy");
+}
+inline unsigned parse_aging_ms(const std::string& value) {
+    if (value.empty()) return 1000;
+    unsigned result = 0;
+    const auto end = value.data() + value.size();
+    const auto parsed = std::from_chars(value.data(), end, result);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || result < 1 || result > 600000)
+        throw std::invalid_argument("OS_AGING_MS must be 1..600000");
+    return result;
+}
+inline unsigned aging_ms_from_env() {
+    const auto* value = std::getenv("OS_AGING_MS");
+    return parse_aging_ms(value ? value : "");
 }
 inline SchedulingPolicy scheduling_policy_from_env() {
     const auto* value = std::getenv("OS_SCHED_POLICY");
@@ -24,14 +49,17 @@ inline SchedulingPolicy scheduling_policy_from_env() {
 // The caller serializes access. A pop selects one whole tile; running work is
 // never represented here, so arrivals cannot preempt an executing tile.
 // Job IDs must remain immutable and uniquely identify scheduler jobs.
-template<class Task> class PolicyQueue {
+template<class Task, class Clock = std::chrono::steady_clock> class PolicyQueue {
     static_assert(std::is_nothrow_move_constructible<Task>::value &&
                   std::is_nothrow_move_assignable<Task>::value,
                   "policy tasks must support nonthrowing moves");
     std::deque<Task> high_, normal_;
-    std::deque<std::uint64_t> high_order_, normal_order_;
+    struct Enqueue { std::uint64_t order; typename Clock::time_point time; };
+    std::deque<Enqueue> high_order_, normal_order_;
     std::list<std::string> rotation_;
     SchedulingPolicy policy_;
+    std::chrono::milliseconds aging_;
+    bool promoted_last_ = false;
     std::uint64_t next_ = 0;
 
     static std::size_t find_job(const std::deque<Task>& queue, const std::string& id) {
@@ -40,7 +68,13 @@ template<class Task> class PolicyQueue {
         return index;
     }
 public:
-    explicit PolicyQueue(SchedulingPolicy policy = SchedulingPolicy::Priority) : policy_(policy) {}
+    explicit PolicyQueue(SchedulingPolicy policy = SchedulingPolicy::Priority, unsigned aging_ms = 1000)
+        : policy_(policy), aging_(aging_ms) {
+        if (aging_ms < 1 || aging_ms > 600000)
+            throw std::invalid_argument("aging threshold must be 1..600000 ms");
+    }
+    SchedulingPolicy policy() const { return policy_; }
+    unsigned aging_ms() const { return static_cast<unsigned>(aging_.count()); }
 
     // Strong exception guarantee: a failed push changes neither tasks nor
     // sequence/ring metadata. Retried tiles receive a new enqueue sequence.
@@ -53,7 +87,7 @@ public:
         const bool new_job = policy_ == SchedulingPolicy::RoundRobin &&
             std::find(rotation_.begin(), rotation_.end(), task.job->id) == rotation_.end();
         if (new_job) rotation_.push_back(task.job->id);
-        try { sequence.push_back(next_); }
+        try { sequence.push_back({next_, policy_ == SchedulingPolicy::Aging ? Clock::now() : typename Clock::time_point{}}); }
         catch (...) { if (new_job) rotation_.pop_back(); throw; }
         try { queue.push_back(std::move(task)); }
         catch (...) {
@@ -75,14 +109,24 @@ public:
             ni = find_job(normal_, rotation_.front());
         }
         bool take_high = hi < high_.size();
-        if (policy_ != SchedulingPolicy::Priority && take_high && ni < normal_.size())
-            take_high = high_order_[hi] < normal_order_[ni];
+        if ((policy_ == SchedulingPolicy::Fifo || policy_ == SchedulingPolicy::RoundRobin) &&
+            take_high && ni < normal_.size())
+            take_high = high_order_[hi].order < normal_order_[ni].order;
+        // An expired normal head gets a service opportunity, followed by one
+        // high dispatch if available. Alternation prevents a normal flood
+        // from reversing starvation. The threshold is not a latency deadline.
+        if (policy_ == SchedulingPolicy::Aging) {
+            const bool promote = take_high && !normal_.empty() && !promoted_last_ &&
+                Clock::now() - normal_order_.front().time >= aging_;
+            if (promote) take_high = false;
+            promoted_last_ = promote;
+        }
         auto& queue = take_high ? high_ : normal_;
         auto& sequence = take_high ? high_order_ : normal_order_;
         const auto index = take_high ? hi : ni;
         Task task = std::move(queue[index]);
         queue.erase(queue.begin() + static_cast<typename std::deque<Task>::difference_type>(index));
-        sequence.erase(sequence.begin() + static_cast<std::deque<std::uint64_t>::difference_type>(index));
+        sequence.erase(sequence.begin() + static_cast<typename std::deque<Enqueue>::difference_type>(index));
         if (policy_ == SchedulingPolicy::RoundRobin) {
             const auto& id = rotation_.front();
             if (find_job(high_, id) < high_.size() || find_job(normal_, id) < normal_.size())
@@ -98,7 +142,7 @@ public:
             for (std::size_t i = queue.size(); i > 0; --i) {
                 if (queue[i - 1].job->id != id) continue;
                 queue.erase(queue.begin() + static_cast<typename std::deque<Task>::difference_type>(i - 1));
-                sequence.erase(sequence.begin() + static_cast<std::deque<std::uint64_t>::difference_type>(i - 1));
+                sequence.erase(sequence.begin() + static_cast<typename std::deque<Enqueue>::difference_type>(i - 1));
             }
         }
         rotation_.remove(id);

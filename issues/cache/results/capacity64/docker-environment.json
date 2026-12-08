@@ -1,0 +1,41 @@
+{
+  "image_id": "sha256:6db51aab669dc8fdfc9e75f42a5d8fe86a7379dc9b7656853e623c22b27b5583",
+  "container_id": "e51d8b9d1b6b6b9094c1ee9db6417603c8bd00cde829122b77fff87a10c3f06c",
+  "state": {
+    "Status": "running",
+    "Running": true,
+    "Paused": false,
+    "Restarting": false,
+    "OOMKilled": false,
+    "Dead": false,
+    "Pid": 24904,
+    "ExitCode": 0,
+    "Error": "",
+    "StartedAt": "2026-12-07T15:54:22.174881529Z",
+    "FinishedAt": "0001-01-01T00:00:00Z"
+  },
+  "user": "root",
+  "limits": {
+    "Init": true,
+    "Privileged": true,
+    "CpusetCpus": "0,1",
+    "Memory": 4294967296,
+    "MemorySwap": 4294967296,
+    "NetworkMode": "none"
+  },
+  "mounts": [
+    {
+      "Type": "volume",
+      "Name": "os-9954dbe-cache64-20261207",
+      "Source": "/var/lib/docker/volumes/os-9954dbe-cache64-20261207/_data",
+      "Destination": "/work",
+      "Driver": "local",
+      "Mode": "z",
+      "RW": true,
+      "Propagation": ""
+    }
+  ],
+  "filesystem": "Filesystem     Type  1K-blocks    Used Available Use% Mounted on\n/dev/sde       ext4 1055762868 4571492 997487904   1% /work\n",
+  "other_containers": "os-9954dbe-cache64-20261207 Up About a minute\npharmacy-web Restarting (1) 11 seconds ago\n",
+  "note": "pharmacy-web restarting; left unchanged; global Linux page-cache drops authorized by user"
+}

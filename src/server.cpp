@@ -266,6 +266,10 @@ public:
         return Bytes(json.begin(), json.end());
     }
 
+#ifdef OS_EXTENSIONS
+    std::string policy_name() const { return scheduler_->policy_name(); }
+    unsigned aging_ms() const { return scheduler_->aging_ms(); }
+#endif
     bool terminate(unsigned long pid) { return scheduler_->terminate_worker(pid); }
 
     Bytes queues() {
@@ -360,12 +364,11 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
 #ifdef OS_EXTENSIONS
         } else if (command == "EXTENSIONS") {
             if (user != "admin") throw std::runtime_error("administrator required");
-            const auto policy = os_ext::scheduling_policy_from_env();
-            const auto policy_name = policy == os_ext::SchedulingPolicy::Priority ? "priority" :
-                policy == os_ext::SchedulingPolicy::Fifo ? "fifo" : "round_robin";
+            const auto policy_name = service.policy_name();
             const auto stats = store.filesystem().cache_statistics();
             std::ostringstream json;
-            json << "{\"policy\":\"" << policy_name << "\",\"recovery\":" << (store.recovery().enabled() ? "true" : "false")
+            json << "{\"policy\":\"" << policy_name << "\",\"aging_ms\":" << service.aging_ms()
+                 << ",\"recovery\":" << (store.recovery().enabled() ? "true" : "false")
                  << ",\"cache\":{\"capacity\":" << stats.capacity << ",\"entries\":" << stats.entries
                  << ",\"hits\":" << stats.hits << ",\"misses\":" << stats.misses << ",\"disk_reads\":" << stats.disk_reads
                  << ",\"evictions\":" << stats.evictions << ",\"invalidations\":" << stats.invalidations << "}}";

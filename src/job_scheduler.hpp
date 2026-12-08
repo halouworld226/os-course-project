@@ -35,6 +35,10 @@ public:
     bool terminate_worker(unsigned long pid);
     std::vector<unsigned long> busy_pids() const;
     std::string snapshot() const;
+#ifdef OS_EXTENSIONS
+    std::string policy_name() const;
+    unsigned aging_ms() const;
+#endif
 
 private:
     struct State;

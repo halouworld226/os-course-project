@@ -1,0 +1,18 @@
+{
+  "capacity64/docker-environment.json": "f8d2ac9b34fd95839e0bd2e97fb050213f1066d0c35b67b8cfe8251028804c39",
+  "capacity64/instrumentation-source/cache_benchmark.py": "82e6da682733561328827323020ccd6c7b9369065df4515ab7c2b6d497ccd4b8",
+  "capacity64/instrumentation-source/cache_page_control.hpp": "6426208516d82538ffb6ff50dc361f1549fceec594dde6eace32507c15e4743c",
+  "capacity64/instrumentation-source/cache_workload.cpp": "02d034c1d5f40752ba8f29fab5b72e0eff42e623769f8c5a39ccd62712c955a7",
+  "capacity64/instrumentation-source/cold_cache_benchmark.py": "bedd3130c375f2568a6fb303bc251af0ca24d96ddf14f9bd1ad9ee0d4f42e590",
+  "capacity64/metadata.json": "ebf18fa09243d0a3149eda94b6fb00ba8808a56f9964c8c79584a0f8c884fd67",
+  "capacity64/raw.jsonl": "0293396b3bc2d994124ba7ace85dbb2885e2a6c856ed038e6b871cd8838eb310",
+  "capacity64/summary.json": "a2e29cc35219241ee5edde005815f0ad667d0d02340d904fee307a60d3593510",
+  "page-cache/docker-environment.json": "ac415ad2d622002281627a036df86c8ac1ab3b53fb39ce893a975b639ff21bdc",
+  "page-cache/instrumentation-source/cache_benchmark.py": "82e6da682733561328827323020ccd6c7b9369065df4515ab7c2b6d497ccd4b8",
+  "page-cache/instrumentation-source/cache_page_control.hpp": "6426208516d82538ffb6ff50dc361f1549fceec594dde6eace32507c15e4743c",
+  "page-cache/instrumentation-source/cache_workload.cpp": "8c3831209e71a6d9c8e5e099632a68f0325e7674203a6cff586d501cdcb981d0",
+  "page-cache/instrumentation-source/cold_cache_benchmark.py": "b8ae8e95d2e624889aa1a32868542917d2a59049cc833d545aa0da2ba404f90f",
+  "page-cache/metadata.json": "98807fa3eef8c43e67f15380d0691395595879c6a925d23c5a0aece231e5b256",
+  "page-cache/raw.jsonl": "f132bc1b6d5632bd76c3a389f9515d4404df6b5b4365cffbe4e61a2ff48cf6a9",
+  "page-cache/summary.json": "ebd9a5b34c0e3847061b5be83531a3f26ee5a73dc52cc401dd338c40c5be01e1"
+}

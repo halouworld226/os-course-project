@@ -54,7 +54,7 @@ struct SharedScheduler::State {
     std::vector<std::unique_ptr<Worker>> workers;
     std::vector<std::thread> threads;
 #ifdef OS_EXTENSIONS
-    os_ext::PolicyQueue<Task> ready{os_ext::scheduling_policy_from_env()};
+    os_ext::PolicyQueue<Task> ready{os_ext::scheduling_policy_from_env(), os_ext::aging_ms_from_env()};
 #else
     std::deque<Task> high_queue;
     std::deque<Task> normal_queue;
@@ -367,3 +367,10 @@ std::future<SchedulerResult> SharedScheduler::submit(std::string job_id, Image s
     state_->changed.notify_all();
     return future;
 }
+
+#ifdef OS_EXTENSIONS
+std::string SharedScheduler::policy_name() const {
+    return os_ext::scheduling_policy_name(state_->ready.policy());
+}
+unsigned SharedScheduler::aging_ms() const { return state_->ready.aging_ms(); }
+#endif

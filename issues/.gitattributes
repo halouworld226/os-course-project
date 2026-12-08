@@ -1,0 +1,2 @@
+# Preserve exact measured evidence bytes, including CSV line endings.
+**/results/** -text whitespace=cr-at-eol

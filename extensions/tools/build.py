@@ -56,11 +56,13 @@ def main():
                           OS_TEST_SERVER=str(server))
         cache = build('cache_check', ['extensions/tests/cache_check.cpp', 'src/inode_fs.cpp'])
         policy = build('policy_check', ['extensions/tests/policy_check.cpp'])
+        aging = build('aging_check', ['extensions/tests/aging_check.cpp'])
         fixture = build('recovery_fixture', ['extensions/tests/recovery_fixture.cpp',
             'extensions/recovery/checkpoint.cpp', 'src/inode_fs.cpp', 'src/image.cpp'])
         with tempfile.TemporaryDirectory(prefix='os-ext-cache-') as directory:
             run([cache, directory])
         run([policy])
+        run([aging])
         run([sys.executable, ROOT / 'tests/strict_priority_check.py', server])
         run([sys.executable, ROOT / 'tests/demo_termination_check.py', server])
         run([sys.executable, ROOT / 'extensions/tests/config_check.py', server])
