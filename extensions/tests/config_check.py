@@ -15,18 +15,27 @@ def run(executable):
         for policy in ['priority', 'fifo', 'round_robin', 'aging']:
             data = Path(directory) / policy
             server = Server(executable, data, 0, {'OS_CACHE_BLOCKS': '0', 'OS_RECOVERY': '0',
-                                                'OS_SCHED_POLICY': policy, 'OS_AGING_MS': '1234'})
+                                                'OS_SCHED_POLICY': policy, 'OS_AGING_MS': '1234',
+                                                'OS_DEMO_DELAY_MS': '0'})
             try:
                 info = json.loads(server.send('EXTENSIONS'))
                 assert info['policy'] == policy and info['recovery'] is False and info['cache']['capacity'] == 0
                 assert info['aging_ms'] == 1234
+                # Main's live delay controls and our policy query must coexist.
+                assert json.loads(server.send('CONFIG')) == {'delay_ms': 0}
+                assert json.loads(server.send('DELAY 7')) == {'delay_ms': 7}
+                assert json.loads(server.send('CONFIG')) == {'delay_ms': 7}
+                updated = json.loads(server.send('EXTENSIONS'))
+                assert updated['policy'] == policy and updated['aging_ms'] == 1234
                 job = server.send('SUBMIT INVERT', source, 'alice').decode()
                 assert server.send('GET ' + job, user='alice') == serial_reference(source, 'invert')
-                try:
-                    server.send('EXTENSIONS', user='bob')
-                    raise AssertionError('unprivileged management request accepted')
-                except ValueError:
-                    pass
+                for command in ['EXTENSIONS', 'CONFIG', 'DELAY 8']:
+                    try:
+                        server.send(command, user='bob')
+                        raise AssertionError('unprivileged management request accepted')
+                    except ValueError:
+                        pass
+                assert json.loads(server.send('CONFIG')) == {'delay_ms': 7}
             finally:
                 server.close()
         for variable, value in [('OS_CACHE_BLOCKS', '-1'), ('OS_RECOVERY', 'true'), ('OS_SCHED_POLICY', 'unknown'),
@@ -37,7 +46,7 @@ def run(executable):
             result = subprocess.run([executable, '--stdio', str(Path(directory) / variable)], env=env,
                 input=b'LIST\n', capture_output=True, timeout=10)
             assert result.returncode != 0 and variable.encode() in result.stderr, result.stderr
-    print('PASS runtime configuration: all policies, cache/recovery disabled, exact pixels, admin-only statistics, invalid settings rejected')
+    print('PASS runtime configuration: all policies, aging and live delay coexist, exact pixels, admin-only controls, invalid settings rejected')
 
 
 if __name__ == '__main__':

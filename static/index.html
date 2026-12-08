@@ -21,6 +21,8 @@
     </section>
     <div id="workspace" hidden>
       <div class="intro"><div><h1>图像处理与执行记录</h1></div><a class="button secondary" href="/api/sample" download>下载示例 PPM</a></div>
+      <section id="queues-panel" class="panel" hidden><div class="section-title"><h2>就绪队列与工作进程 <span class="info-tip" tabindex="0" title="按服务端队列顺序显示等待中的图块和忙碌进程。">i</span></h2></div><div class="monitor-controls"><label>演示速度<select id="demo-speed"><option value="0">正常速度</option><option value="1000">慢速 · 每块 +1 秒</option><option value="2000">更慢 · 每块 +2 秒</option></select></label><button id="priority-scenario" class="secondary">演示优先级插队</button><button id="recovery-scenario" class="secondary">演示进程恢复</button><span id="scenario-message" class="small" role="status"></span></div><div class="queues"><div><h3>高优先级 <span id="high-count"></span></h3><ol id="high-queue"></ol></div><div><h3>普通优先级 <span id="normal-count"></span></h3><ol id="normal-queue"></ol></div></div><div id="global-workers"></div></section>
+
       <div class="layout">
         <aside>
           <section id="submit-panel" class="panel"><h2>提交作业</h2><form id="submit-form">
@@ -34,21 +36,22 @@
         </aside>
         <div>
           <section id="server-jobs-panel" class="panel" hidden><div class="section-title"><h2>服务端作业 <span class="info-tip" tabindex="0" title="管理员可查看所有用户的在途作业。">i</span></h2></div><div class="table-scroll"><table><thead><tr><th>作业</th><th>优先级</th><th>状态</th><th>已提交图块</th></tr></thead><tbody id="server-jobs"></tbody></table></div></section>
-          <section id="queues-panel" class="panel" hidden><div class="section-title"><h2>就绪队列与工作进程 <span class="info-tip" tabindex="0" title="按服务端队列顺序显示等待中的图块和忙碌进程。">i</span></h2></div><div class="queues"><div><h3>高优先级 <span id="high-count"></span></h3><ol id="high-queue"></ol></div><div><h3>普通优先级 <span id="normal-count"></span></h3><ol id="normal-queue"></ol></div></div><div id="global-workers"></div></section>
+
           <section class="panel result-panel"><div class="section-title"><div><h2 id="result-title">选择一个作业</h2><p id="job-details" class="muted small">完成后可以查看图像与图块记录。</p></div><div class="result-actions"><button id="cancel-job" type="button" class="secondary" hidden>取消作业</button><button id="compare-image" type="button" class="secondary" hidden>查看原图</button><a id="download" class="button secondary" hidden>下载结果</a></div></div>
             <p id="processing" class="notice" hidden>服务端正在处理。</p>
             <div id="preview-wrap" hidden><div class="image-stage"><img id="preview" alt="处理后的完整图像" hidden><img id="source-preview" alt="原始图像" hidden><canvas id="grid" aria-label="点击图块查看执行记录"></canvas></div><span class="info-tip" tabindex="0" title="灰：等待；黄：运行；实际像素：已完成；红框：重试。点击图块查看尝试记录。查看原图时不显示图块线。">i</span></div>
-            <div id="heatmap-panel" hidden><div class="heatmap-head"><h3>图块处理热力图 <span id="heatmap-info" class="info-tip" tabindex="0" title="每格是一块图像。耗时模式用黄色深浅表示处理时间；工作进程模式用不同颜色区分 PID，同一颜色越深表示耗时越长。灰色表示等待。悬停查看图块细节。">i</span></h3><select id="heatmap-mode" aria-label="热力图显示模式"><option value="duration">处理耗时</option><option value="worker">工作进程</option></select></div><div id="heatmap" aria-label="图块处理热力图"></div><div id="heatmap-legend"></div></div>
+            <details id="heatmap-panel" hidden><summary>展开图块热力图</summary><div class="heatmap-head"><h3>图块处理热力图 <span id="heatmap-info" class="info-tip" tabindex="0" title="每格是一块图像。耗时模式用蓝色深浅表示处理时间；工作进程模式使用固定颜色区分 PID。灰色表示等待。悬停查看图块细节。">i</span></h3><select id="heatmap-mode" aria-label="热力图显示模式"><option value="duration">处理耗时</option><option value="worker">工作进程</option></select></div><div id="heatmap" aria-label="图块处理热力图"></div><div id="heatmap-legend"></div></details>
             <div id="empty" class="empty">上传图片，或从左侧选择已完成的作业。</div>
           </section>
-          <section id="inodes-panel" class="panel" hidden><div class="section-title"><h2>文件系统 <span class="info-tip" tabindex="0" title="磁盘镜像由超级块、两份元数据和数据区组成；结构图按磁盘顺序排列，宽度便于阅读。inode 记录文件或目录，数据块保存文件内容。点击目录或文件查看占用；下方可展开 inode 分配图。">i</span></h2><span id="inode-summary" class="small muted"></span></div>
+          <section id="shared-timeline-panel" class="panel" hidden><h2>所有作业 · 共用时间轴</h2><p class="small muted">每段标明用户、作业和图块；高优先级标记来自实际首次派发事件。</p><div id="shared-timeline" class="timeline"></div></section>
+          <details id="inodes-panel" class="panel" hidden><summary>展开文件系统</summary><div class="section-title"><h2>文件系统 <span class="info-tip" tabindex="0" title="磁盘镜像由超级块、两份元数据和数据区组成；结构图按磁盘顺序排列，宽度便于阅读。inode 记录文件或目录，数据块保存文件内容。点击目录或文件查看占用；下方可展开 inode 分配图。">i</span></h2><span id="inode-summary" class="small muted"></span></div>
             <div class="fs-metrics"><div class="fs-metric"><div><strong>inode</strong><span id="inode-usage"></span></div><progress id="inode-progress" max="100" value="0"></progress></div><div class="fs-metric"><div><strong>数据块</strong><span id="block-usage"></span></div><progress id="block-progress" max="100" value="0"></progress></div></div>
             <div id="fs-layout" class="fs-layout" aria-label="磁盘镜像布局"></div>
             <div class="fs-browser"><div><h3>目录与文件</h3><div id="fs-tree" class="fs-tree"></div></div><div><h3>选中项</h3><div id="fs-detail" class="fs-detail"></div></div></div>
-            <details class="inode-details" open><summary>inode 分配图</summary><div class="inode-map-head"><span id="inode-map-summary" class="small muted"></span><select id="inode-range" aria-label="inode 分配图范围"><option value="used">已用范围</option><option value="all">全部 inode</option></select></div><canvas id="inode-map" width="1024" height="192" aria-label="inode 分配图"></canvas></details>
-          </section>
+            <details class="inode-details"><summary>inode 分配图</summary><div class="inode-map-head"><span id="inode-map-summary" class="small muted"></span><select id="inode-range" aria-label="inode 分配图范围"><option value="used">已用范围</option><option value="all">全部 inode</option></select></div><canvas id="inode-map" width="1024" height="192" aria-label="inode 分配图"></canvas></details>
+          </details>
           <section class="panel"><div class="section-title"><h2>工作进程时间线 <span id="timeline-info" class="info-tip" tabindex="0" title="每段对应一次图块处理。青绿：已完成；黄色：处理中；红色：进程中断；深黄：重试完成。悬停查看耗时，点击查看图块记录。">i</span></h2></div><div id="worker-controls"></div><div id="timeline" class="timeline"><p class="muted">暂无记录</p></div></section>
-          <section class="panel"><div class="section-title"><h2>图块尝试历史</h2><select id="tile-select" aria-label="选择图块"><option value="">全部图块</option></select></div><div class="table-scroll history-scroll"><table><thead><tr><th>图块</th><th>尝试</th><th>PID</th><th>事件</th><th>时间</th></tr></thead><tbody id="history"></tbody></table></div></section>
+          <section class="panel"><div class="section-title"><h2>图块尝试历史</h2><select id="tile-select" aria-label="选择图块"><option value="">全部图块</option></select></div><div id="recovery-flow" class="recovery-flow" aria-live="polite"></div><details><summary>展开完整事件历史</summary><div class="table-scroll history-scroll"><table><thead><tr><th>图块</th><th>尝试</th><th>PID</th><th>事件</th><th>时间</th></tr></thead><tbody id="history"></tbody></table></div></details></section>
           <section id="demo-panel" class="panel" hidden>
             <div class="section-title"><h2>多客户端并发测试</h2></div>
             <div class="demo-fields">
@@ -57,7 +60,7 @@
               <label class="demo-file-label">客户端 3 图片<div class="demo-file-row"><input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">normal-3.ppm</span></div></label>
               <label class="demo-file-label">客户端 4 图片<div class="demo-file-row"><input class="demo-source" type="file" accept=".ppm"><span class="sample-source muted small">normal-4.ppm</span></div></label>
               <label class="demo-operation">操作<select id="demo-operation"><option value="grayscale">灰度化</option><option value="invert">反色</option></select></label>
-              <div class="demo-action"><button id="demo-start">启动多客户端</button><p id="demo-message" role="status"></p></div>
+              <div class="demo-action"><button id="demo-start">启动多客户端</button><button id="demo-reset" class="secondary" disabled>放弃未提交客户端并重置</button><p id="demo-message" role="status"></p><div id="demo-links"></div></div>
             </div>
           </section>
         </div>

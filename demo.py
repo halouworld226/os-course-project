@@ -14,7 +14,8 @@ USERS = ('alice', 'bob', 'alice', 'bob')
 
 
 class ProcessDemo:
-    def __init__(self, executable, directory, convert):
+    def __init__(self, executable, directory, convert, sender=None):
+        self.sender = sender
         self.executable = executable
         self.directory = Path(directory) / 'process-demos'
         self.convert = convert
@@ -26,6 +27,8 @@ class ProcessDemo:
         self.run_id = None
 
     def send(self, command, payload=None, user='admin'):
+        if self.sender:
+            return self.sender(command, payload, user)
         return request(self.port, 'AUTH ' + user + ' demo123\n' + command, payload)
 
     def reference(self, source, operation):
@@ -46,8 +49,8 @@ class ProcessDemo:
 
     def start(self, sources, operation):
         with self.lock:
-            if self.process and any(j['status'] is None or j['status']['state'] not in ('complete', 'failed') for j in self.snapshot()['jobs']):
-                raise ValueError('当前演示正在进行，请等待完成。')
+            if self.run_id and any(j['status'] is None or j['status']['state'] not in ('complete', 'failed', 'cancelled') for j in self.snapshot()['jobs']):
+                raise ValueError('当前轮次尚未结束：请等待已提交任务完成；若有客户端未提交，请使用“放弃未提交客户端并重置”。')
             if operation not in ('grayscale', 'invert') or len(sources) != 4:
                 raise ValueError('请选择处理方式和四张 PPM 图片。')
             if len(set(sources)) != 4:
@@ -58,6 +61,11 @@ class ProcessDemo:
                 raise ValueError('四张图片合计至少需要 32 个图块。')
             self.close()
             self.run_id = secrets.token_hex(12)
+            self.operation = operation
+            self.jobs = [{'id': None, 'user': USERS[i], 'source': sources[i], 'expected': expected[i],
+                          'result': None, 'verification': None, 'submitting': False} for i in range(4)]
+            if self.sender:
+                return self.snapshot()
             directory = self.directory / secrets.token_hex(8)
             directory.mkdir(parents=True)
             self.log = (directory / 'server.log').open('wb')
@@ -80,9 +88,21 @@ class ProcessDemo:
                 self.close()
                 raise
 
-    def submit(self, index, source):
+    def reset(self, run_id=None):
         with self.lock:
-            if not self.process or index not in range(4) or len(self.jobs) != 4:
+            if run_id is not None and run_id != self.run_id:
+                raise ValueError('演示轮次已变化，请刷新后重试。')
+            snapshot = self.snapshot()
+            if self.run_id and not snapshot.get('can_reset'):
+                raise ValueError('仍有已提交或正在提交的任务，请等待完成后再重置。')
+            self.close()
+            return self.snapshot()
+
+    def submit(self, index, source, run_id=None):
+        with self.lock:
+            if run_id is not None and run_id != self.run_id:
+                raise ValueError('演示会话已结束，请打开当前轮次的客户端链接。')
+            if not self.run_id or index not in range(4) or len(self.jobs) != 4:
                 raise ValueError('演示客户端尚未就绪。')
             record = self.jobs[index]
             if record['id']:
@@ -106,7 +126,7 @@ class ProcessDemo:
 
     def snapshot(self):
         with self.lock:
-            if not self.process:
+            if not self.run_id:
                 return {'state': 'idle', 'jobs': []}
             queues = json.loads(self.send('QUEUES'))
             jobs = []
@@ -114,7 +134,10 @@ class ProcessDemo:
                 if not record['id']:
                     jobs.append({'status': None, 'user': record['user'], 'verification': None})
                     continue
-                status = json.loads(self.send('STATUS ' + record['id'], user=record['user']))
+                status = record.get('status')
+                if not status or status['state'] not in ('complete', 'failed', 'cancelled'):
+                    status = json.loads(self.send('STATUS ' + record['id'], user=record['user']))
+                    record['status'] = status
                 if status['state'] == 'complete' and record['verification'] is None:
                     record['result'] = self.send('GET ' + record['id'], user=record['user'])
                     actual = self.convert(record['result'])
@@ -126,14 +149,19 @@ class ProcessDemo:
                         'actual_sha256': hashlib.sha256(actual).hexdigest()}
                 jobs.append({'status': status, 'user': record['user'],
                              'verification': record['verification']})
-            states = [j['status']['state'] if j['status'] else 'queued' for j in jobs]
-            state = 'complete' if states and all(s == 'complete' for s in states) else \
-                    'failed' if 'failed' in states else 'running'
-            return {'state': state, 'jobs': jobs, 'queues': queues, 'run_id': self.run_id}
+            terminal = ('complete', 'failed', 'cancelled')
+            active = any(record['submitting'] for record in self.jobs) or any(
+                job['status'] and job['status']['state'] not in terminal for job in jobs)
+            missing = any(job['status'] is None for job in jobs)
+            state = 'running' if active else 'waiting' if missing else \
+                    'failed' if any(job['status']['state'] != 'complete' for job in jobs) else 'complete'
+            for record, job in zip(self.jobs, jobs):
+                job['client_state'] = 'submitting' if record['submitting'] else job['status']['state'] if job['status'] else 'not_submitted'
+            return {'state': state, 'jobs': jobs, 'queues': queues, 'run_id': self.run_id, 'can_reset': not active}
 
     def terminate(self, pid):
         with self.lock:
-            if not self.process or self.process.poll() is not None:
+            if not self.sender and (not self.process or self.process.poll() is not None):
                 raise ValueError('演示服务尚未启动。')
             if not pid or not pid.isascii() or not pid.isdecimal() or int(pid) == 0:
                 raise ValueError('无效的工作进程 PID。')

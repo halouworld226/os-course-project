@@ -105,7 +105,7 @@ class WebApp:
         # Read-only requests may be retried after a transient busy response or
         # transport error. Never repeat ENQUEUE/SUBMIT/KILL after an ambiguous
         # disconnect: those requests have side effects.
-        idempotent = command.split(" ", 1)[0] in {"STATUS", "LIST", "GET", "SOURCE", "TILE", "ACTIVE", "QUEUES", "INODES"}
+        idempotent = command.split(" ", 1)[0] in {"STATUS", "LIST", "GET", "SOURCE", "TILE", "ACTIVE", "QUEUES", "INODES", "CONFIG"}
         for attempt in range(3):
             try:
                 with self.backend_lock if self.serialize_backend else nullcontext():
@@ -144,7 +144,7 @@ class WebApp:
             with self.lock:
                 existing = next((job for job in self.jobs.values() if job.get("job_id") == job_id), None)
                 ticket = existing["ticket"] if existing else "cpp-" + job_id
-                self.jobs[ticket] = {"ticket": ticket, "job_id": job_id, "owner": entry["owner"],
+                self.jobs[ticket] = {**(existing or {}), "ticket": ticket, "job_id": job_id, "owner": entry["owner"],
                                      "operation": status["operation"], "priority": status["priority"],
                                      "state": "complete", "status": status,
                                      "fault_requested": existing.get("fault_requested", False) if existing else False}
@@ -168,6 +168,15 @@ class WebApp:
                         return
                     self.jobs[ticket].update(state=status["state"], job_id=job_id, status=status)
                     self.save()
+                if status["state"] == 'complete' and self.jobs[ticket].get('scenario') and self.demo:
+                    actual = ppm_to_bmp(self.send('GET ' + job_id, username=username))
+                    expected = self.demo.reference(image, operation)
+                    commits = [event['tile_id'] for event in status['events'] if event['event'] == 'tile_committed']
+                    unique = len(commits) == len(set(commits)) == status['tile_total']
+                    with self.lock:
+                        self.jobs[ticket]['verification'] = {'pixels_equal': actual == expected,
+                            'unique_tiles': unique, 'passed': actual == expected and unique}
+                        self.save()
                 if status["state"] in ("complete", "failed", "cancelled"):
                     break
                 time.sleep(.3)
@@ -177,6 +186,72 @@ class WebApp:
                     return
                 self.jobs[ticket].update(state="failed", error=str(error))
                 self.save()
+
+    def demo_snapshot(self):
+        snapshot = self.demo.snapshot()
+        with self.lock:
+            changed = False
+            for record in snapshot['jobs']:
+                status = record['status']
+                if status:
+                    ticket = 'cpp-' + status['job_id']
+                    job = self.jobs.get(ticket)
+                    if job and (job['state'] != status['state'] or job.get('status') != status):
+                        job.update(state=status['state'], status=status)
+                        changed = True
+            if changed:
+                self.save()
+        return snapshot
+
+    def scenario(self, kind):
+        if self.serialize_backend:
+            raise ValueError('Scenario requires the persistent C++ service')
+        if self.demo and self.demo.run_id:
+            self.demo_snapshot()
+        # Leave enough time to observe backlog and choose a busy worker manually.
+        config = json.loads(self.send('CONFIG'))
+        if config['delay_ms'] < 1000:
+            self.send('DELAY 1000')
+        image = b'P6\n512 512\n255\n' + bytes((23, 91, 187)) * (512 * 512)
+        with self.lock:
+            pending = sum(j['state'] in ('processing', 'queued', 'running') for j in self.jobs.values())
+            count = 2 if kind == 'priority' else 1
+            if pending + count > 8:
+                raise ValueError('Wait for pending jobs to finish')
+            tickets = []
+            for index in range(count):
+                ticket = secrets.token_hex(12)
+                self.jobs[ticket] = {'ticket': ticket, 'owner': 'admin', 'operation': 'invert',
+                    'priority': 'high' if index else 'normal', 'fault_requested': False, 'state': 'processing', 'scenario': kind}
+                tickets.append(ticket)
+            self.save()
+        self.executor.submit(self.complete, tickets[0], 'invert', image, False, 'normal')
+        if kind == 'priority':
+            high_image = (STATIC.parent / 'samples' / 'high.ppm').read_bytes()
+            def enqueue_high():
+                try:
+                    deadline = time.monotonic() + 10
+                    while time.monotonic() < deadline:
+                        with self.lock:
+                            normal = dict(self.jobs[tickets[0]])
+                        job_id = normal.get('job_id')
+                        if job_id:
+                            status = json.loads(self.send('STATUS ' + job_id))
+                            queues = json.loads(self.send('QUEUES'))
+                            if (any(e['event'] == 'tile_dispatched' for e in status['events']) and
+                                    any(t['job_id'] == job_id for t in queues['normal_queue'])):
+                                self.complete(tickets[1], 'invert', high_image, False, 'high')
+                                return
+                        if normal['state'] in ('failed', 'cancelled', 'complete'):
+                            break
+                        time.sleep(.02)
+                    raise ValueError('Normal backlog was not observed; high-priority job was not submitted')
+                except Exception as error:
+                    with self.lock:
+                        self.jobs[tickets[1]].update(state='failed', error=str(error))
+                        self.save()
+            self.executor.submit(enqueue_high)
+        return {'kind': kind, 'tickets': tickets, 'delay_ms': max(config['delay_ms'], 1000)}
 
     def authenticated(self, headers):
         cookie = SimpleCookie()
@@ -268,14 +343,23 @@ class WebApp:
                 return self.response(200, self.demo.jobs[slot]['source'], 'image/x-portable-pixmap')
             if method == 'POST' and path == '/api/demo/submit':
                 try:
-                    job_id = self.demo.submit(slot, body)
+                    job_id = self.demo.submit(slot, body, run_id=demo_client[1])
+                    if self.demo.sender:
+                        with self.lock:
+                            ticket = 'cpp-' + job_id
+                            self.jobs.setdefault(ticket, {'ticket': ticket, 'job_id': job_id,
+                                'owner': username, 'operation': self.demo.operation, 'priority': 'normal',
+                                'state': 'queued', 'fault_requested': False})
+                            self.save()
                     return self.response(202, {'ticket': f'demo-{slot}', 'job_id': job_id})
                 except (OSError, ValueError) as error:
                     return self.response(409, {'error': str(error)})
             if path.startswith('/api/jobs/demo-'):
-                snapshot = self.demo.snapshot()
+                snapshot = self.demo_snapshot()
                 if slot >= len(snapshot['jobs']):
                     return self.response(409, {'error': '演示作业尚未就绪。'})
+                if path.split('/')[3] != f'demo-{slot}':
+                    return self.response(403, {'error': '只能查看本客户端作业。'})
                 record = snapshot['jobs'][slot]
                 status = record['status']
                 ticket = f'demo-{slot}'
@@ -308,6 +392,27 @@ class WebApp:
             if not self.demo:
                 return self.response(503, {'error': '请使用 --server 指定本地 C++ 程序。'})
             try:
+                if method == 'POST' and path == '/api/demo/reset':
+                    supplied = json.loads(body) if body else {}
+                    if not isinstance(supplied, dict) or not isinstance(supplied.get('run_id'), str):
+                        return self.response(400, {'error': '请提供当前 run_id。'})
+                    result = self.demo.reset(supplied['run_id'])
+                    self.demo_clients.clear()
+                    return self.response(200, result)
+                if path == '/api/demo/settings' and method in ('GET', 'POST'):
+                    if method == 'POST':
+                        supplied = json.loads(body)
+                        delay = supplied.get('delay_ms') if isinstance(supplied, dict) else None
+                        if type(delay) is not int or not 0 <= delay <= 2000:
+                            return self.response(400, {'error': 'delay_ms must be an integer from 0 to 2000'})
+                        return self.response(200, json.loads(self.send(f'DELAY {delay}')))
+                    return self.response(200, json.loads(self.send('CONFIG')))
+                if method == 'POST' and path == '/api/demo/scenario':
+                    supplied = json.loads(body)
+                    kind = supplied.get('kind') if isinstance(supplied, dict) else None
+                    if kind not in ('priority', 'recovery'):
+                        return self.response(400, {'error': 'kind must be priority or recovery'})
+                    return self.response(202, self.scenario(kind))
                 if method == 'GET' and path == '/api/demo/sample':
                     index = int(query.get('client', ['-1'])[0])
                     if index not in range(4):
@@ -317,13 +422,15 @@ class WebApp:
                                          'image/x-portable-pixmap')
                 if method == 'POST' and path == '/api/demo/start':
                     supplied = json.loads(body) if body else {}
+                    if not isinstance(supplied, dict):
+                        raise ValueError('请输入包含 images 和 operation 的对象。')
                     raw = supplied.get('images', [])
-                    if len(raw) != 4:
+                    if not isinstance(raw, list) or len(raw) != 4 or any(not isinstance(item, str) for item in raw):
                         raise ValueError('请选择四张 PPM 图片。')
                     sources = [base64.b64decode(item, validate=True) for item in raw]
                     return self.response(202, self.demo.start(sources, supplied.get('operation', 'grayscale')))
                 if method == 'GET' and path == '/api/demo':
-                    return self.response(200, self.demo.snapshot())
+                    return self.response(200, self.demo_snapshot())
                 if method == 'POST' and path == '/api/demo/terminate':
                     return self.response(200, self.demo.terminate(query.get('pid', [''])[0]))
                 if method == 'GET' and path == '/api/demo/download':
@@ -340,7 +447,7 @@ class WebApp:
                     index = int(query.get('client', ['-1'])[0])
                     pixels = self.demo.tile(index, tile)
                     return self.response(200, ppm_to_bmp(pixels), 'image/bmp')
-            except (OSError, ValueError) as error:
+            except (OSError, ValueError, TypeError) as error:
                 return self.response(409, {'error': str(error)})
             return self.response(404, {'error': 'Unknown demo endpoint'})
         if method == "GET" and path == "/api/me":
@@ -368,7 +475,7 @@ class WebApp:
             try:
                 result = self.send(f"KILL {pid}").decode("utf-8")
                 return self.response(200, {"result": result})
-            except (OSError, ValueError) as error:
+            except (OSError, ValueError, TypeError) as error:
                 return self.response(409, {"error": str(error)})
         if method == "GET" and path == "/api/sample":
             return self.response(200, sample_ppm(), "image/x-portable-pixmap", {"Content-Disposition": 'attachment; filename="sample.ppm"'})
@@ -396,6 +503,8 @@ class WebApp:
                 ticket = secrets.token_hex(12)
                 self.jobs[ticket] = {"ticket": ticket, "owner": username, "operation": operation,
                                      "priority": priority, "fault_requested": fault, "state": "processing"}
+                if demo_client:
+                    self.jobs[ticket].update(demo_slot=slot, demo_run=self.demo.run_id)
                 self.save()
             self.executor.submit(self.complete, ticket, operation, body, fault, priority)
             return self.response(202, {"ticket": ticket})
@@ -407,19 +516,41 @@ class WebApp:
             with self.lock:
                 jobs = [dict(job) for job in self.jobs.values() if job["owner"] == username or ACCOUNTS[username] == "admin"]
             if demo_client:
-                record = self.demo.snapshot()['jobs'][slot]
+                jobs = [job for job in jobs if job.get('demo_slot') == slot and job.get('demo_run') == self.demo.run_id]
+                record = self.demo_snapshot()['jobs'][slot]
                 status = record['status']
                 if status:
                     jobs.append({'ticket': f'demo-{slot}', 'job_id': status['job_id'],
                                  'owner': username, 'operation': status['operation'],
                                  'priority': status['priority'], 'state': status['state'],
                                  'status': status, 'fault_requested': True})
+            if not demo_client and username == 'admin' and self.demo and self.demo.run_id:
+                records = self.demo_snapshot()['jobs']
+                ids = {record['status']['job_id'] for record in records if record['status']}
+                jobs = [job for job in jobs if job.get('job_id') not in ids]
+                for index, record in enumerate(records):
+                    status = record['status']
+                    if status:
+                        jobs.append({'ticket': f'cpp-{status["job_id"]}', 'job_id': status['job_id'],
+                                     'owner': record['user'], 'operation': status['operation'],
+                                     'priority': status['priority'], 'state': status['state'], 'status': status,
+                                     'fault_requested': False})
             return self.response(200, {"jobs": jobs})
         if method in ("GET", "POST") and path.startswith("/api/jobs/"):
             pieces = path.split("/")
             ticket = pieces[3]
             with self.lock:
                 job = dict(self.jobs.get(ticket, {}))
+            if not job and username == 'admin' and ticket.startswith('cpp-') and self.demo:
+                for record in self.demo_snapshot()['jobs']:
+                    status = record['status']
+                    if status and ticket == 'cpp-' + status['job_id']:
+                        job = {'ticket': ticket, 'job_id': status['job_id'], 'owner': record['user'],
+                               'operation': status['operation'], 'priority': status['priority'],
+                               'state': status['state'], 'status': status}
+                        break
+            if demo_client and (job.get("demo_slot") != slot or job.get("demo_run") != self.demo.run_id):
+                return self.response(403, {"error": "只能查看本客户端作业。"})
             if not job or (job["owner"] != username and ACCOUNTS[username] != "admin"):
                 return self.response(404, {"error": "Job not found"})
             if method == "POST":
@@ -512,7 +643,7 @@ def main():
         app_class = with_recovery(WebApp)
     app = app_class(backend, args.data, serialize_backend=False)
     from demo import ProcessDemo
-    app.demo = ProcessDemo(args.server, args.data, ppm_to_bmp)
+    app.demo = ProcessDemo(args.server, args.data, ppm_to_bmp, sender=app.send)
     try:
         with ThreadingHTTPServer(("127.0.0.1", args.web_port), handler_for(app)) as server:
             print(f"Open http://127.0.0.1:{server.server_port} — alice / bob / admin, password {PASSWORD}", flush=True)

@@ -35,6 +35,9 @@ public:
     bool terminate_worker(unsigned long pid);
     std::vector<unsigned long> busy_pids() const;
     std::string snapshot() const;
+    unsigned delay() const;
+    void set_delay(unsigned milliseconds);
+
 #ifdef OS_EXTENSIONS
     std::string policy_name() const;
     unsigned aging_ms() const;

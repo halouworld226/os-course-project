@@ -1,9 +1,13 @@
-param([int]$Port = 8000)
+param([int]$Port = 8766)
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
-if (-not (Test-Path $python)) { throw '请先创建项目 .venv。' }
+if (-not (Test-Path $python)) {
+    $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $pythonCommand) { throw '请安装 Python 3.9+ 并加入 PATH。' }
+    $python = $pythonCommand.Source
+}
 $toolchain = Join-Path $PSScriptRoot '.local-deployment\llvm-mingw-20241217-ucrt-x86_64\bin'
 if (Test-Path $toolchain) { $env:PATH = "$toolchain;$env:PATH" }
 $server = Join-Path $PSScriptRoot 'build\os_server.exe'

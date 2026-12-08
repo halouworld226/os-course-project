@@ -1,0 +1,264 @@
+Running /usr/bin/g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/server.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/net.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/storage.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/inode_fs.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/scheduler.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/job_scheduler.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/image.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/worker.cpp -o /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/smoke.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server --stdio
+PASS: stdio grayscale and invert, six tiles each, pixel equality, malformed upload rejected, temporary storage reopened; server/worker PID pairs: [(450, 451), (480, 481)]
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/protocol_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: 10 boundary image jobs, comments/CRLF, both operations, oversized/truncated frames, invalid paths
+Running /usr/bin/g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/scheduler_check.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/scheduler.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/image.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/worker.cpp -o /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/scheduler_check
+Running /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/scheduler_check
+PASS operation=1 injected=0 tiles=6 worker_pids=4
+PASS operation=1 injected=1 tiles=6 worker_pids=5
+PASS operation=2 injected=0 tiles=6 worker_pids=4
+PASS operation=2 injected=1 tiles=6 worker_pids=4
+Running /usr/bin/g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/shared_scheduler_check.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/job_scheduler.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/image.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/worker.cpp -o /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/shared_scheduler_check
+Running /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/shared_scheduler_check
+PASS shared pool: normal/high FIFO dispatch, recovery at original priority, two exact images, storage failure propagation, subsequent job completion, and admin busy-worker termination
+Running /usr/bin/g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/worker_handle_check.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/image.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/worker.cpp -o /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/worker_handle_check
+Running /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/worker_handle_check
+SKIP: Windows handle inheritance test
+Running /usr/bin/g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/net_reply_check.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/net.cpp -o /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/net_reply_check
+Running /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/net_reply_check
+PASS: overload peer reset is isolated and subsequent rejection reply succeeds
+Running /usr/bin/g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread -I /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/storage_check.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/storage.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/inode_fs.cpp /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/src/image.cpp -o /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/storage_check
+Running /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/storage_check /tmp/os-storage-check-s9qpjoh7
+PASS: inode directories, block allocation/reclamation, disk-full rollback, image lock, concurrent writes, reopen, job commit marker, failed-job cleanup
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/web_smoke.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: web route dispatch, demo sessions, C++ permission checks, real grayscale/invert, BMP previews, manifest reopen
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/session_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: persistent real service, concurrent normal/high jobs, live queues, admin kill, recovery, unique commits, exact pixels, inode reopen
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/cancellation_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: cancellation, permissions, cleanup, late results, publication race and reopen
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/strict_priority_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: four workers serve a late high-priority tile before aged normal work, exact pixels
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/demo_termination_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: demo admin kill, PID validation, real exit/retry, unique tiles and exact result
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/shared_demo_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS shared demo backend, strict settings validation, isolation, exact pixels and priority scenario
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/windows_cleanup_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+SKIP: Windows process cleanup check
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/web_smoke.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server --session
+PASS: web route dispatch, demo sessions, C++ permission checks, real grayscale/invert, BMP previews, manifest reopen
+PASS: persistent ENQUEUE/STATUS, actual ready queues, admin busy-worker termination, exit/requeue recovery, tile preview
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/web_priority_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: third high-priority web job completes while two normal jobs remain
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/web_reconcile_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: atomic job binding/catalog deduplication and transient status-overload recovery
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/catalog_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: persistent C++ catalog, owner filtering and web discovery without web-jobs.json
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/http_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs HTTP/1.0" 401 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "POST /api/login HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "POST /api/login HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "POST /api/login HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "POST /api/login HTTP/1.0" 400 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "POST /api/jobs HTTP/1.0" 413 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "POST /api/jobs HTTP/1.0" 400 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /tile-state.js HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "POST /api/jobs?operation=invert HTTP/1.0" 202 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b/download HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/jobs/694609a3b5e1ac8ce3f12d3b/download HTTP/1.0" 404 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "POST /api/workers/1/terminate HTTP/1.0" 403 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "POST /api/logout HTTP/1.0" 200 -
+127.0.0.1 - - [07/Dec/2026 16:26:47] "GET /api/me HTTP/1.0" 401 -
+PASS: HTTP parser, headers/cookies, malformed/truncated/oversized requests, upload/download and authorization
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/acceptance.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: two simultaneous clients, four real workers, priority, administrator kill, external OS kill, unique commits, serial pixels, ownership, restart via session
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/client_wait_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: legal synchronous job longer than 15 seconds completes and exports exact pixels
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/disk_full_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: 3 maximum images, real disk full, bounded failure history, rollback, subsequent job and reopen
+Node.js unavailable: optional JavaScript state check not run.
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/demo_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+PASS: four TCP clients, four distinct images/jobs, real workers, one recovery, exact pixels
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/smoke.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server --tcp
+PASS: tcp grayscale and invert, six tiles each, pixel equality, malformed upload rejected, temporary storage reopened; server/worker PID pairs: [(1707, 1708), (1707, 1708)]
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/acceptance.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server --tcp
+PASS: two simultaneous clients, four real workers, priority, administrator kill, external OS kill, unique commits, serial pixels, ownership, restart via tcp
+Running /usr/bin/python3 /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/tests/http_network_check.py /mnt/d/codex/2026-12-07/she/work/os-review/os-course-project-main/build-linux-v2/os_server
+127.0.0.1 - - [07/Dec/2026 16:27:37] "POST /api/login HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "POST /api/login HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "POST /api/login HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "POST /api/jobs?operation=grayscale HTTP/1.1" 202 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "POST /api/jobs?operation=grayscale HTTP/1.1" 202 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/queues HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/queues HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "POST /api/workers/1938/terminate HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "POST /api/jobs?operation=invert&priority=high HTTP/1.1" 202 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/23d8c5861232ffb7df5eee95 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:37] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:38] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/3f89d29b03e5abbe158a3664 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/3f89d29b03e5abbe158a3664/download HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/3f89d29b03e5abbe158a3664/tiles/0 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:39] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:40] "GET /api/jobs/986a7f403fb362f0780c9f43/download HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "GET /api/jobs/986a7f403fb362f0780c9f43/tiles/0 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "GET /api/jobs/23d8c5861232ffb7df5eee95/download HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "GET /api/jobs HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "GET /api/jobs/3f89d29b03e5abbe158a3664/download HTTP/1.1" 404 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "POST /api/login HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "GET /api/jobs HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "POST /api/login HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "POST /api/login HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "POST /api/jobs HTTP/1.1" 202 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "GET /api/jobs/f711fdf6ff20f35ba66e71d8 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "GET /api/jobs/f711fdf6ff20f35ba66e71d8 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "POST /api/jobs/f711fdf6ff20f35ba66e71d8/cancel HTTP/1.1" 404 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "POST /api/jobs/f711fdf6ff20f35ba66e71d8/cancel HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "POST /api/jobs/f711fdf6ff20f35ba66e71d8/cancel HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 16:27:41] "GET /api/jobs/f711fdf6ff20f35ba66e71d8/download HTTP/1.1" 409 -
+PASS: actual HTTP/TCP, simultaneous users, third high-priority job, admin recovery, exact pixels and fresh-web discovery
+Build and requested checks completed.

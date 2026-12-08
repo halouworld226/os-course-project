@@ -1,0 +1,3 @@
+PASS: four TCP clients, four distinct images/jobs, real workers, one recovery, exact pixels
+PASS: Windows abrupt server exit reaps all four owned workers
+PASS shared demo backend, strict settings validation, isolation, exact pixels and priority scenario
