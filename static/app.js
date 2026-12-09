@@ -120,7 +120,9 @@ function showUser(user) {
   inodeData = null;
   selectedInodeId = 0;
   currentUser = user;
-  $('#tool-drawer').hidden = true;
+  document.querySelectorAll('.drawer-content').forEach(content => { content.hidden = true; });
+  document.querySelectorAll('.drawer-nav button').forEach(button => { button.classList.remove('active'); button.setAttribute('aria-current', 'false'); });
+  $('#close-tools').hidden = true;
   document.querySelectorAll('[data-admin-tool]').forEach(button => { button.hidden = user?.role !== 'admin'; });
   $('#demo-panel').hidden = user?.role !== 'admin';
   $('#submit-panel').hidden = false;
@@ -929,12 +931,14 @@ function openToolDrawer(section = currentUser?.role === 'admin' ? 'monitor' : 'r
     button.setAttribute('aria-current', button.dataset.tool === section ? 'page' : 'false');
   });
   document.querySelectorAll('.drawer-content').forEach(content => { content.hidden = content.id !== `drawer-${section}`; });
-  const drawer = $('#tool-drawer');
-  drawer.hidden = false;
-  drawer.scrollIntoView({behavior: 'smooth', block: 'start'});
+  $('#close-tools').hidden = false;
+  $('#tool-drawer').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
-$('#open-tools').onclick = () => openToolDrawer();
-$('#close-tools').onclick = () => { $('#tool-drawer').hidden = true; $('#open-tools').focus(); };
+$('#close-tools').onclick = () => {
+  document.querySelectorAll('.drawer-content').forEach(content => { content.hidden = true; });
+  document.querySelectorAll('.drawer-nav button').forEach(button => { button.classList.remove('active'); button.setAttribute('aria-current', 'false'); });
+  $('#close-tools').hidden = true;
+};
 document.querySelectorAll('.drawer-nav button').forEach(button => {
   button.onclick = () => openToolDrawer(button.dataset.tool);
 });

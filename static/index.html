@@ -20,7 +20,7 @@
       <span class="info-tip" tabindex="0" title="alice 和 bob 查看各自作业，admin 查看全部作业。演示密码为 demo123。">i</span>
     </section>
     <div id="workspace" hidden>
-      <div class="intro"><div><h1>图像处理与执行记录</h1></div><div class="intro-actions"><a class="button secondary" href="/api/sample" download>下载示例 PPM</a><button id="open-tools" type="button">打开工具抽屉</button></div></div>
+      <div class="intro"><div><h1>图像处理与执行记录</h1></div><div class="intro-actions"><a class="button secondary" href="/api/sample" download>下载示例 PPM</a></div></div>
       <div class="layout">
         <aside>
           <section id="submit-panel" class="panel"><h2>提交作业</h2><form id="submit-form">
@@ -64,7 +64,7 @@
         </div>
       </div>
     </div>
-    <section id="tool-drawer" aria-labelledby="drawer-title" hidden><div class="drawer-shell"><div class="drawer-head"><div><span class="drawer-eyebrow">实验工具</span><h2 id="drawer-title">监控与记录</h2></div><button id="close-tools" class="secondary" type="button" aria-label="收起工具抽屉">收起</button></div><nav class="drawer-nav" aria-label="工具分类"><button type="button" data-tool="monitor" data-admin-tool>全局监控</button><button type="button" data-tool="storage" data-admin-tool>文件系统</button><button type="button" data-tool="records">执行记录</button><button type="button" data-tool="demo" data-admin-tool>多客户端</button></nav><div id="drawer-monitor" class="drawer-content"></div><div id="drawer-storage" class="drawer-content" hidden></div><div id="drawer-records" class="drawer-content" hidden></div><div id="drawer-demo" class="drawer-content" hidden></div></div></section>
+    <section id="tool-drawer" aria-labelledby="drawer-title"><div class="drawer-shell"><div class="drawer-head"><div><span class="drawer-eyebrow">实验工具</span><h2 id="drawer-title">监控与记录</h2></div><button id="close-tools" class="secondary" type="button" aria-label="收起工具内容" hidden>收起</button></div><nav class="drawer-nav" aria-label="工具分类"><button type="button" data-tool="monitor" data-admin-tool>全局监控</button><button type="button" data-tool="storage" data-admin-tool>文件系统</button><button type="button" data-tool="records">执行记录</button><button type="button" data-tool="demo" data-admin-tool>多客户端</button></nav><div id="drawer-monitor" class="drawer-content" hidden></div><div id="drawer-storage" class="drawer-content" hidden></div><div id="drawer-records" class="drawer-content" hidden></div><div id="drawer-demo" class="drawer-content" hidden></div></div></section>
     <p id="message" role="status" class="message" hidden></p>
   </main>
   <script src="/tile-state.js"></script>
