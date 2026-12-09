@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1110" viewBox="0 0 1100 1110">
+<rect width="1100" height="1110" fill="#f7fafb"/>
+<text x="40" y="30" font-size="18" font-weight="bold">经济型 ecs.e-c1m2.large · 2核4GB：worker 数量实验</text>
+<text x="40" y="52" font-size="12">青绿实线＝真实测量；红色虚线＝按 experiment.json 假设计算的理论模型</text>
+<text x="65" y="87" font-size="14" font-weight="bold">平均完成时间 / 秒</text>
+<path d="M 65 105 V 355 H 495" fill="none" stroke="#9bb2bc"/>
+<polyline points="65.0,127.7 81.5,139.6 98.1,146.9 114.6,147.1 131.2,154.9 147.7,154.2 164.2,157.1 180.8,164.3 197.3,166.3 213.8,166.6 230.4,173.7 246.9,175.3 263.5,174.8 280.0,182.6 296.5,182.7 313.1,184.3 329.6,182.6 346.2,188.4 362.7,188.1 379.2,187.6 395.8,190.3 412.3,190.8 428.8,187.4 445.4,189.6 461.9,187.4 478.5,188.2 495.0,193.3" fill="none" stroke="#008577" stroke-width="3"/>
+<polyline points="65.0,184.9 81.5,184.9 98.1,184.9 114.6,184.9 131.2,184.9 147.7,184.9 164.2,184.9 180.8,184.9 197.3,184.9 213.8,184.9 230.4,184.9 246.9,184.9 263.5,184.9 280.0,184.9 296.5,184.9 313.1,184.9 329.6,184.9 346.2,184.9 362.7,184.9 379.2,184.9 395.8,184.9 412.3,184.9 428.8,184.9 445.4,184.9 461.9,184.9 478.5,184.9 495.0,184.9" fill="none" stroke="#b02432" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="65.0" y="373" font-size="10" text-anchor="middle">4</text>
+<text x="114.6" y="373" font-size="10" text-anchor="middle">7</text>
+<text x="164.2" y="373" font-size="10" text-anchor="middle">10</text>
+<text x="213.8" y="373" font-size="10" text-anchor="middle">13</text>
+<text x="263.5" y="373" font-size="10" text-anchor="middle">16</text>
+<text x="313.1" y="373" font-size="10" text-anchor="middle">19</text>
+<text x="362.7" y="373" font-size="10" text-anchor="middle">22</text>
+<text x="412.3" y="373" font-size="10" text-anchor="middle">25</text>
+<text x="461.9" y="373" font-size="10" text-anchor="middle">28</text>
+<text x="495" y="87" font-size="10" text-anchor="end">最大值 1.36</text>
+<text x="615" y="87" font-size="14" font-weight="bold">吞吐量 / 张每秒</text>
+<path d="M 615 105 V 355 H 1045" fill="none" stroke="#9bb2bc"/>
+<polyline points="615.0,137.6 631.5,138.3 648.1,137.7 664.6,141.3 681.2,140.8 697.7,142.6 714.2,143.0 730.8,143.2 747.3,146.2 763.8,146.2 780.4,144.1 796.9,147.7 813.5,145.3 830.0,146.3 846.5,145.2 863.1,147.4 879.6,150.7 896.2,148.3 912.7,149.5 929.2,151.4 945.8,150.5 962.3,150.7 978.8,152.3 995.4,151.3 1011.9,154.0 1028.5,152.3 1045.0,151.9" fill="none" stroke="#008577" stroke-width="3"/>
+<polyline points="615.0,127.7 631.5,127.7 648.1,127.7 664.6,127.7 681.2,127.7 697.7,127.7 714.2,127.7 730.8,127.7 747.3,127.7 763.8,127.7 780.4,127.7 796.9,127.7 813.5,127.7 830.0,127.7 846.5,127.7 863.1,127.7 879.6,127.7 896.2,127.7 912.7,127.7 929.2,127.7 945.8,127.7 962.3,127.7 978.8,127.7 995.4,127.7 1011.9,127.7 1028.5,127.7 1045.0,127.7" fill="none" stroke="#b02432" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="615.0" y="373" font-size="10" text-anchor="middle">4</text>
+<text x="664.6" y="373" font-size="10" text-anchor="middle">7</text>
+<text x="714.2" y="373" font-size="10" text-anchor="middle">10</text>
+<text x="763.8" y="373" font-size="10" text-anchor="middle">13</text>
+<text x="813.5" y="373" font-size="10" text-anchor="middle">16</text>
+<text x="863.1" y="373" font-size="10" text-anchor="middle">19</text>
+<text x="912.7" y="373" font-size="10" text-anchor="middle">22</text>
+<text x="962.3" y="373" font-size="10" text-anchor="middle">25</text>
+<text x="1011.9" y="373" font-size="10" text-anchor="middle">28</text>
+<text x="1045" y="87" font-size="10" text-anchor="end">最大值 27.62</text>
+<text x="65" y="437" font-size="14" font-weight="bold">P95 完成时间 / 秒</text>
+<path d="M 65 455 V 705 H 495" fill="none" stroke="#9bb2bc"/>
+<polyline points="65.0,494.4 81.5,495.0 98.1,494.4 114.6,491.1 131.2,490.1 147.7,490.3 164.2,488.3 180.8,486.9 197.3,487.7 213.8,488.9 230.4,486.0 246.9,485.9 263.5,484.9 280.0,486.4 296.5,486.0 313.1,485.7 329.6,481.5 346.2,484.1 362.7,482.9 379.2,481.2 395.8,483.1 412.3,482.2 428.8,478.9 445.4,480.7 461.9,477.7 478.5,480.6 495.0,478.8" fill="none" stroke="#008577" stroke-width="3"/>
+<polyline points="65.0,520.2 81.5,520.2 98.1,520.2 114.6,520.2 131.2,520.2 147.7,520.2 164.2,520.2 180.8,520.2 197.3,520.2 213.8,520.2 230.4,520.2 246.9,520.2 263.5,520.2 280.0,520.2 296.5,520.2 313.1,520.2 329.6,520.2 346.2,520.2 362.7,520.2 379.2,520.2 395.8,520.2 412.3,520.2 428.8,520.2 445.4,520.2 461.9,520.2 478.5,520.2 495.0,520.2" fill="none" stroke="#b02432" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="65.0" y="723" font-size="10" text-anchor="middle">4</text>
+<text x="114.6" y="723" font-size="10" text-anchor="middle">7</text>
+<text x="164.2" y="723" font-size="10" text-anchor="middle">10</text>
+<text x="213.8" y="723" font-size="10" text-anchor="middle">13</text>
+<text x="263.5" y="723" font-size="10" text-anchor="middle">16</text>
+<text x="313.1" y="723" font-size="10" text-anchor="middle">19</text>
+<text x="362.7" y="723" font-size="10" text-anchor="middle">22</text>
+<text x="412.3" y="723" font-size="10" text-anchor="middle">25</text>
+<text x="461.9" y="723" font-size="10" text-anchor="middle">28</text>
+<text x="495" y="437" font-size="10" text-anchor="end">最大值 2.84</text>
+<text x="615" y="437" font-size="14" font-weight="bold">相对并行效率</text>
+<path d="M 615 455 V 705 H 1045" fill="none" stroke="#9bb2bc"/>
+<polyline points="615.0,477.7 631.5,523.8 648.1,553.6 664.6,577.4 681.2,593.0 697.7,606.3 714.2,616.4 730.8,624.5 747.3,632.2 763.8,637.8 780.4,642.0 796.9,647.2 813.5,650.2 830.0,653.7 846.5,656.3 863.1,659.3 879.6,662.3 896.2,663.9 912.7,666.0 929.2,668.0 945.8,669.4 962.3,670.8 978.8,672.4 995.4,673.5 1011.9,675.0 1028.5,675.8 1045.0,676.7" fill="none" stroke="#008577" stroke-width="3"/>
+<polyline points="615.0,477.7 631.5,523.2 648.1,553.5 664.6,575.1 681.2,591.4 697.7,604.0 714.2,614.1 730.8,622.4 747.3,629.2 763.8,635.1 780.4,640.1 796.9,644.4 813.5,648.2 830.0,651.5 846.5,654.5 863.1,657.2 879.6,659.5 896.2,661.7 912.7,663.7 929.2,665.5 945.8,667.1 962.3,668.6 978.8,670.0 995.4,671.3 1011.9,672.5 1028.5,673.7 1045.0,674.7" fill="none" stroke="#b02432" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="615.0" y="723" font-size="10" text-anchor="middle">4</text>
+<text x="664.6" y="723" font-size="10" text-anchor="middle">7</text>
+<text x="714.2" y="723" font-size="10" text-anchor="middle">10</text>
+<text x="763.8" y="723" font-size="10" text-anchor="middle">13</text>
+<text x="813.5" y="723" font-size="10" text-anchor="middle">16</text>
+<text x="863.1" y="723" font-size="10" text-anchor="middle">19</text>
+<text x="912.7" y="723" font-size="10" text-anchor="middle">22</text>
+<text x="962.3" y="723" font-size="10" text-anchor="middle">25</text>
+<text x="1011.9" y="723" font-size="10" text-anchor="middle">28</text>
+<text x="1045" y="437" font-size="10" text-anchor="end">最大值 1.00</text>
+<text x="65" y="787" font-size="14" font-weight="bold">高优先级平均完成 / 秒</text>
+<path d="M 65 805 V 1055 H 495" fill="none" stroke="#9bb2bc"/>
+<polyline points="65.0,827.7 81.5,840.5 98.1,851.2 114.6,848.5 131.2,859.4 147.7,858.7 164.2,858.8 180.8,869.2 197.3,868.1 213.8,868.5 230.4,879.0 246.9,877.5 263.5,876.6 280.0,887.0 296.5,886.8 313.1,885.5 329.6,884.7 346.2,892.2 362.7,891.7 379.2,891.3 395.8,891.6 412.3,892.0 428.8,888.0 445.4,890.4 461.9,888.3 478.5,889.1 495.0,896.1" fill="none" stroke="#008577" stroke-width="3"/>
+<polyline points="65.0,1002.0 81.5,1002.0 98.1,1002.0 114.6,1002.0 131.2,1002.0 147.7,1002.0 164.2,1002.0 180.8,1002.0 197.3,1002.0 213.8,1002.0 230.4,1002.0 246.9,1002.0 263.5,1002.0 280.0,1002.0 296.5,1002.0 313.1,1002.0 329.6,1002.0 346.2,1002.0 362.7,1002.0 379.2,1002.0 395.8,1002.0 412.3,1002.0 428.8,1002.0 445.4,1002.0 461.9,1002.0 478.5,1002.0 495.0,1002.0" fill="none" stroke="#b02432" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="65.0" y="1073" font-size="10" text-anchor="middle">4</text>
+<text x="114.6" y="1073" font-size="10" text-anchor="middle">7</text>
+<text x="164.2" y="1073" font-size="10" text-anchor="middle">10</text>
+<text x="213.8" y="1073" font-size="10" text-anchor="middle">13</text>
+<text x="263.5" y="1073" font-size="10" text-anchor="middle">16</text>
+<text x="313.1" y="1073" font-size="10" text-anchor="middle">19</text>
+<text x="362.7" y="1073" font-size="10" text-anchor="middle">22</text>
+<text x="412.3" y="1073" font-size="10" text-anchor="middle">25</text>
+<text x="461.9" y="1073" font-size="10" text-anchor="middle">28</text>
+<text x="495" y="787" font-size="10" text-anchor="end">最大值 1.26</text>
+<text x="615" y="787" font-size="14" font-weight="bold">普通优先级平均完成 / 秒</text>
+<path d="M 615 805 V 1055 H 1045" fill="none" stroke="#9bb2bc"/>
+<polyline points="615.0,864.8 631.5,874.2 648.1,877.8 664.6,880.1 681.2,884.3 697.7,883.7 714.2,888.2 730.8,891.8 747.3,895.4 763.8,896.1 780.4,899.5 796.9,903.1 813.5,902.8 830.0,907.4 846.5,907.6 863.1,911.2 879.6,909.1 896.2,912.8 912.7,912.7 929.2,912.2 945.8,916.2 962.3,916.8 978.8,914.3 995.4,916.1 1011.9,914.1 1028.5,914.8 1045.0,917.5" fill="none" stroke="#008577" stroke-width="3"/>
+<polyline points="615.0,827.7 631.5,827.7 648.1,827.7 664.6,827.7 681.2,827.7 697.7,827.7 714.2,827.7 730.8,827.7 747.3,827.7 763.8,827.7 780.4,827.7 796.9,827.7 813.5,827.7 830.0,827.7 846.5,827.7 863.1,827.7 879.6,827.7 896.2,827.7 912.7,827.7 929.2,827.7 945.8,827.7 962.3,827.7 978.8,827.7 995.4,827.7 1011.9,827.7 1028.5,827.7 1045.0,827.7" fill="none" stroke="#b02432" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="615.0" y="1073" font-size="10" text-anchor="middle">4</text>
+<text x="664.6" y="1073" font-size="10" text-anchor="middle">7</text>
+<text x="714.2" y="1073" font-size="10" text-anchor="middle">10</text>
+<text x="763.8" y="1073" font-size="10" text-anchor="middle">13</text>
+<text x="813.5" y="1073" font-size="10" text-anchor="middle">16</text>
+<text x="863.1" y="1073" font-size="10" text-anchor="middle">19</text>
+<text x="912.7" y="1073" font-size="10" text-anchor="middle">22</text>
+<text x="962.3" y="1073" font-size="10" text-anchor="middle">25</text>
+<text x="1011.9" y="1073" font-size="10" text-anchor="middle">28</text>
+<text x="1045" y="787" font-size="10" text-anchor="end">最大值 1.74</text>
+</svg>

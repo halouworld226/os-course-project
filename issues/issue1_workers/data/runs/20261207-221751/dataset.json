@@ -1,0 +1,402 @@
+[
+  {
+    "index": 0,
+    "bytes": 10279,
+    "tiles": 1
+  },
+  {
+    "index": 1,
+    "bytes": 10987,
+    "tiles": 1
+  },
+  {
+    "index": 2,
+    "bytes": 11695,
+    "tiles": 2
+  },
+  {
+    "index": 3,
+    "bytes": 12433,
+    "tiles": 2
+  },
+  {
+    "index": 4,
+    "bytes": 13372,
+    "tiles": 2
+  },
+  {
+    "index": 5,
+    "bytes": 14287,
+    "tiles": 2
+  },
+  {
+    "index": 6,
+    "bytes": 15265,
+    "tiles": 2
+  },
+  {
+    "index": 7,
+    "bytes": 16441,
+    "tiles": 4
+  },
+  {
+    "index": 8,
+    "bytes": 17563,
+    "tiles": 4
+  },
+  {
+    "index": 9,
+    "bytes": 18688,
+    "tiles": 4
+  },
+  {
+    "index": 10,
+    "bytes": 20077,
+    "tiles": 4
+  },
+  {
+    "index": 11,
+    "bytes": 21496,
+    "tiles": 4
+  },
+  {
+    "index": 12,
+    "bytes": 22945,
+    "tiles": 4
+  },
+  {
+    "index": 13,
+    "bytes": 24350,
+    "tiles": 4
+  },
+  {
+    "index": 14,
+    "bytes": 26239,
+    "tiles": 4
+  },
+  {
+    "index": 15,
+    "bytes": 27931,
+    "tiles": 4
+  },
+  {
+    "index": 16,
+    "bytes": 29939,
+    "tiles": 4
+  },
+  {
+    "index": 17,
+    "bytes": 31982,
+    "tiles": 4
+  },
+  {
+    "index": 18,
+    "bytes": 34352,
+    "tiles": 4
+  },
+  {
+    "index": 19,
+    "bytes": 36470,
+    "tiles": 4
+  },
+  {
+    "index": 20,
+    "bytes": 39315,
+    "tiles": 6
+  },
+  {
+    "index": 21,
+    "bytes": 41787,
+    "tiles": 4
+  },
+  {
+    "index": 22,
+    "bytes": 44640,
+    "tiles": 4
+  },
+  {
+    "index": 23,
+    "bytes": 47895,
+    "tiles": 6
+  },
+  {
+    "index": 24,
+    "bytes": 51255,
+    "tiles": 6
+  },
+  {
+    "index": 25,
+    "bytes": 54996,
+    "tiles": 6
+  },
+  {
+    "index": 26,
+    "bytes": 58419,
+    "tiles": 6
+  },
+  {
+    "index": 27,
+    "bytes": 62763,
+    "tiles": 6
+  },
+  {
+    "index": 28,
+    "bytes": 67065,
+    "tiles": 9
+  },
+  {
+    "index": 29,
+    "bytes": 71589,
+    "tiles": 9
+  },
+  {
+    "index": 30,
+    "bytes": 76623,
+    "tiles": 9
+  },
+  {
+    "index": 31,
+    "bytes": 81717,
+    "tiles": 9
+  },
+  {
+    "index": 32,
+    "bytes": 87435,
+    "tiles": 9
+  },
+  {
+    "index": 33,
+    "bytes": 93744,
+    "tiles": 12
+  },
+  {
+    "index": 34,
+    "bytes": 100185,
+    "tiles": 12
+  },
+  {
+    "index": 35,
+    "bytes": 107178,
+    "tiles": 9
+  },
+  {
+    "index": 36,
+    "bytes": 114615,
+    "tiles": 12
+  },
+  {
+    "index": 37,
+    "bytes": 122763,
+    "tiles": 16
+  },
+  {
+    "index": 38,
+    "bytes": 130965,
+    "tiles": 16
+  },
+  {
+    "index": 39,
+    "bytes": 139959,
+    "tiles": 16
+  },
+  {
+    "index": 40,
+    "bytes": 149862,
+    "tiles": 16
+  },
+  {
+    "index": 41,
+    "bytes": 160413,
+    "tiles": 20
+  },
+  {
+    "index": 42,
+    "bytes": 171378,
+    "tiles": 16
+  },
+  {
+    "index": 43,
+    "bytes": 182934,
+    "tiles": 16
+  },
+  {
+    "index": 44,
+    "bytes": 196191,
+    "tiles": 20
+  },
+  {
+    "index": 45,
+    "bytes": 209607,
+    "tiles": 20
+  },
+  {
+    "index": 46,
+    "bytes": 223959,
+    "tiles": 20
+  },
+  {
+    "index": 47,
+    "bytes": 239469,
+    "tiles": 20
+  },
+  {
+    "index": 48,
+    "bytes": 256047,
+    "tiles": 24
+  },
+  {
+    "index": 49,
+    "bytes": 273627,
+    "tiles": 25
+  },
+  {
+    "index": 50,
+    "bytes": 292815,
+    "tiles": 25
+  },
+  {
+    "index": 51,
+    "bytes": 313251,
+    "tiles": 30
+  },
+  {
+    "index": 52,
+    "bytes": 334962,
+    "tiles": 30
+  },
+  {
+    "index": 53,
+    "bytes": 357975,
+    "tiles": 30
+  },
+  {
+    "index": 54,
+    "bytes": 383523,
+    "tiles": 35
+  },
+  {
+    "index": 55,
+    "bytes": 409290,
+    "tiles": 42
+  },
+  {
+    "index": 56,
+    "bytes": 437787,
+    "tiles": 36
+  },
+  {
+    "index": 57,
+    "bytes": 467790,
+    "tiles": 49
+  },
+  {
+    "index": 58,
+    "bytes": 500658,
+    "tiles": 49
+  },
+  {
+    "index": 59,
+    "bytes": 535281,
+    "tiles": 56
+  },
+  {
+    "index": 60,
+    "bytes": 572886,
+    "tiles": 56
+  },
+  {
+    "index": 61,
+    "bytes": 612663,
+    "tiles": 56
+  },
+  {
+    "index": 62,
+    "bytes": 655692,
+    "tiles": 63
+  },
+  {
+    "index": 63,
+    "bytes": 699882,
+    "tiles": 64
+  },
+  {
+    "index": 64,
+    "bytes": 749583,
+    "tiles": 64
+  },
+  {
+    "index": 65,
+    "bytes": 801483,
+    "tiles": 72
+  },
+  {
+    "index": 66,
+    "bytes": 855849,
+    "tiles": 72
+  },
+  {
+    "index": 67,
+    "bytes": 915663,
+    "tiles": 80
+  },
+  {
+    "index": 68,
+    "bytes": 979947,
+    "tiles": 88
+  },
+  {
+    "index": 69,
+    "bytes": 1047033,
+    "tiles": 99
+  },
+  {
+    "index": 70,
+    "bytes": 1119978,
+    "tiles": 100
+  },
+  {
+    "index": 71,
+    "bytes": 1197519,
+    "tiles": 110
+  },
+  {
+    "index": 72,
+    "bytes": 1280091,
+    "tiles": 110
+  },
+  {
+    "index": 73,
+    "bytes": 1369977,
+    "tiles": 120
+  },
+  {
+    "index": 74,
+    "bytes": 1464960,
+    "tiles": 130
+  },
+  {
+    "index": 75,
+    "bytes": 1565853,
+    "tiles": 143
+  },
+  {
+    "index": 76,
+    "bytes": 1675065,
+    "tiles": 154
+  },
+  {
+    "index": 77,
+    "bytes": 1790283,
+    "tiles": 169
+  },
+  {
+    "index": 78,
+    "bytes": 1914018,
+    "tiles": 169
+  },
+  {
+    "index": 79,
+    "bytes": 2046759,
+    "tiles": 182
+  }
+]

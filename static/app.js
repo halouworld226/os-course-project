@@ -8,6 +8,9 @@ function assetUrl(path) {
 let currentUser = null;
 let currentTicket = null;
 let currentJob = null;
+let selectedWorkerPid = null;
+let selectedTimelinePid = '';
+let timelineMoreOpen = false;
 let showSource = false;
 let jobs = [];
 let messageTimer;
@@ -83,6 +86,9 @@ function node(tag, text, className) {
 function showUser(user) {
   currentTicket = null;
   currentJob = null;
+  selectedWorkerPid = null;
+  selectedTimelinePid = '';
+  timelineMoreOpen = false;
   jobs = [];
   tileImages.clear();
   makeImageQueue();
@@ -105,6 +111,7 @@ function showUser(user) {
   $('#job-details').textContent = '完成后可以查看图像与图块记录。';
   $('#history').replaceChildren();
   $('#timeline').replaceChildren(node('p', '暂无记录', 'muted small'));
+  $('#timeline-pid').replaceChildren(node('option', '参与进程总览'));
   $('#worker-controls').replaceChildren();
   $('#server-jobs-panel').hidden = true;
   $('#queues-panel').hidden = true;
@@ -113,6 +120,8 @@ function showUser(user) {
   inodeData = null;
   selectedInodeId = 0;
   currentUser = user;
+  $('#tool-drawer').hidden = true;
+  document.querySelectorAll('[data-admin-tool]').forEach(button => { button.hidden = user?.role !== 'admin'; });
   $('#demo-panel').hidden = user?.role !== 'admin';
   $('#submit-panel').hidden = false;
   $('#login').hidden = Boolean(user);
@@ -139,18 +148,7 @@ async function refresh() {
   const result = await api('/api/jobs');
   if (currentUser !== user) return;
   jobs = result.jobs.reverse();
-  const list = $('#jobs');
-  list.replaceChildren();
-  if (!jobs.length) list.append(node('p', '暂无作业', 'muted small'));
-  jobs.forEach(job => {
-    const button = node('button', undefined, `job${job.ticket === currentTicket ? ' active' : ''}`);
-    button.append(node('strong', `${operationNames[job.operation]}${job.fault_requested ? ' · 故障演示' : ''}`));
-    button.append(node('span', stateNames[job.state] || job.state, `state ${job.state}`));
-    button.append(node('small', `${job.owner} · ${job.priority === 'high' ? '高优先级' : '普通优先级'}`));
-    button.append(node('small', job.job_id || job.ticket.slice(0, 8)));
-    button.onclick = () => selectJob(job.ticket);
-    list.append(button);
-  });
+  renderJobList();
   if (currentTicket) {
     const job = jobs.find(item => item.ticket === currentTicket);
     if (job) renderJob(job);
@@ -164,6 +162,31 @@ async function refresh() {
       if (currentUser === user) renderInodes(inodes);
     } catch (error) {
       if (currentUser === user) $('#inode-summary').textContent = `inode 状态读取失败：${error.message}`;
+    }
+    try {
+      const extension = await api('/api/extensions');
+      if (currentUser !== user) return;
+      renderCache(extension.cache);
+      const policy = {priority: '严格优先级', fifo: '先入先出', round_robin: '作业轮转', aging: '老化调度'}[extension.policy] || extension.policy;
+      setInfoTip($('#queue-info'), `按服务端队列顺序显示等待中的图块和忙碌进程。当前策略：${policy}${extension.policy === 'aging' ? `，普通队首等待 ${extension.aging_ms} 毫秒后获得派发机会` : ''}。演示按钮会创建真实作业，并把图块延时设为至少 1 秒；故障恢复演示启动后可终止忙碌 PID。下方汇总当前作业列表中各 PID 的图块记录。`);
+    } catch (error) {
+      if (currentUser === user) $('#cache-capacity').textContent = `缓存状态读取失败：${error.message}`;
+    }
+    try {
+      const settings = await api('/api/demo/settings');
+      if (currentUser !== user) return;
+      const speed = $('#demo-speed');
+      if (document.activeElement !== speed) {
+        const value = String(settings.delay_ms);
+        if (![...speed.options].some(option => option.value === value)) {
+          const option = node('option', `${value} 毫秒`);
+          option.value = value;
+          speed.append(option);
+        }
+        speed.value = value;
+      }
+    } catch (error) {
+      if (currentUser === user) message(error.message);
     }
     const active = await api('/api/active');
     if (currentUser !== user) return;
@@ -195,15 +218,156 @@ async function refresh() {
     });
     const workers = $('#global-workers');
     workers.replaceChildren();
-    (queues.workers || []).forEach(worker => {
+    const liveWorkers = queues.workers || [];
+    const busyWorkers = liveWorkers.filter(worker => worker.job_id);
+    workers.hidden = !busyWorkers.length;
+    busyWorkers.forEach(worker => {
       const row = node('div', undefined, 'worker-row');
-      const busy = Boolean(worker.job_id);
-      row.append(node('span', `PID ${worker.pid} · ${busy ? `${worker.job_id} / 图块 ${worker.tile_id} / 尝试 ${worker.attempt_id}` : '空闲'}`));
-      if (busy) row.append(killButton(worker.pid));
+      row.append(node('span', `PID ${worker.pid} · ${worker.job_id} / 图块 ${worker.tile_id} / 尝试 ${worker.attempt_id}`));
+      row.append(killButton(worker.pid));
       workers.append(row);
     });
+    renderWorkerOverview(queues);
   }
 }
+
+function renderJobList() {
+  const list = $('#jobs');
+  list.replaceChildren();
+  const query = $('#job-search').value.trim().toLowerCase();
+  const visible = jobs.filter(job => !query || [job.job_id, job.ticket, job.owner, operationNames[job.operation]]
+    .some(value => String(value || '').toLowerCase().includes(query)));
+  $('#job-count').textContent = `${visible.length} / ${jobs.length}`;
+  if (!visible.length) { list.append(node('p', jobs.length ? '没有匹配的作业' : '暂无作业', 'muted small')); return; }
+  visible.forEach(job => {
+    const row = node('div', undefined, 'job-row');
+    const button = node('button', undefined, `job${job.ticket === currentTicket ? ' active' : ''}`);
+    button.type = 'button';
+    button.append(node('strong', `${operationNames[job.operation]}${job.fault_requested ? ' · 故障演示' : ''}`));
+    button.append(node('span', stateNames[job.state] || job.state, `state ${job.state}`));
+    button.append(node('small', `${job.owner} · ${job.priority === 'high' ? '高优先级' : '普通优先级'}`));
+    button.append(node('small', job.job_id || job.ticket.slice(0, 8)));
+    button.onclick = () => selectJob(job.ticket);
+    row.append(button);
+    if (!job.ticket.startsWith('demo-') && ['complete', 'failed', 'cancelled', 'unavailable'].includes(job.state)) {
+      const remove = node('button', '删除', 'job-delete');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `删除作业 ${job.job_id || job.ticket}`);
+      remove.onclick = async () => {
+        if (!window.confirm(`删除作业 ${job.job_id || job.ticket} 及其保存的图像和图块？`)) return;
+        remove.disabled = true;
+        try {
+          await api(`/api/jobs/${job.ticket}`, {method: 'DELETE'});
+          if (currentTicket === job.ticket) showUser(currentUser);
+          else await refresh();
+          message('作业已删除');
+        } catch (error) { message(error.message); remove.disabled = false; }
+      };
+      row.append(remove);
+    }
+    list.append(row);
+  });
+}
+
+$('#job-search').oninput = renderJobList;
+
+function renderWorkerOverview(queues) {
+  const target = $('#worker-overview');
+  target.replaceChildren();
+  const stats = new Map();
+  const seen = new Set();
+  jobs.forEach(job => {
+    if (!job.job_id || seen.has(job.job_id) || !job.status?.events?.length) return;
+    seen.add(job.job_id);
+    const starts = new Map();
+    (job.status?.events || []).forEach(event => {
+      const key = `${event.worker_pid}/${event.tile_id}/${event.attempt_id}`;
+      if (event.event === 'tile_dispatched') { starts.set(key, event.timestamp_ms); return; }
+      if (!['tile_committed', 'worker_exit'].includes(event.event)) return;
+      const pid = event.worker_pid;
+      if (!stats.has(pid)) stats.set(pid, {pid, tiles: 0, exits: 0, duration: 0, jobs: new Set(), ticket: job.ticket});
+      const entry = stats.get(pid);
+      entry.jobs.add(job.job_id);
+      if (event.event === 'tile_committed') entry.tiles++;
+      else entry.exits++;
+      if (starts.has(key)) entry.duration += Math.max(0, event.timestamp_ms - starts.get(key));
+    });
+  });
+  const live = queues.workers || [];
+  const slots = queues.slots || live;
+  const busy = live.filter(worker => worker.job_id).length;
+  target.append(node('p', `进程池总数：${slots.length} · 忙碌进程：${busy} · 有图块事件的作业：${seen.size} · 历史参与处理的 PID：${stats.size}`, 'small muted'));
+  const entries = [...stats.values()].sort((a, b) => b.tiles - a.tiles || b.duration - a.duration);
+  if (!entries.length) { target.append(node('p', '暂无图块处理记录', 'small muted')); return; }
+  const table = node('table');
+  const head = node('thead');
+  const header = node('tr');
+  ['PID', '完成图块', '参与作业', '处理时长', '进程中断'].forEach(label => header.append(node('th', label)));
+  head.append(header);
+  table.append(head);
+  const body = node('tbody');
+  entries.forEach(entry => {
+    const row = node('tr');
+    const cell = node('td');
+    const button = node('button', String(entry.pid), 'text-button');
+    button.onclick = () => { selectJob(entry.ticket); selectedWorkerPid = entry.pid; selectedTimelinePid = String(entry.pid); };
+    cell.append(button);
+    row.append(cell);
+    [entry.tiles, entry.jobs.size, `${entry.duration} 毫秒`, entry.exits].forEach(value => row.append(node('td', value)));
+    body.append(row);
+  });
+  table.append(body);
+  const scroll = node('div', undefined, 'table-scroll');
+  scroll.append(table);
+  target.append(scroll);
+}
+
+function renderCache(cache) {
+  if (!cache) return;
+  const capacity = Number(cache.capacity) || 0;
+  const entries = Number(cache.entries) || 0;
+  const hits = Number(cache.hits) || 0;
+  const misses = Number(cache.misses) || 0;
+  const hitRate = hits + misses ? hits / (hits + misses) * 100 : 0;
+  $('#cache-capacity').textContent = capacity ? `容量：${capacity} 块（${(capacity / 256).toFixed(1)} MiB）` : '缓存已关闭';
+  $('#cache-occupancy').textContent = `${entries} / ${capacity} 块`;
+  $('#cache-occupancy-bar').value = capacity ? entries / capacity * 100 : 0;
+  $('#cache-hit-rate').textContent = hits + misses ? `${hitRate.toFixed(1)}%` : '暂无读取';
+  $('#cache-hit-bar').value = hitRate;
+  const counters = $('#cache-counters');
+  counters.replaceChildren();
+  [['命中', hits], ['未命中', misses], ['磁盘读取', cache.disk_reads], ['淘汰', cache.evictions], ['写入失效', cache.invalidations]]
+    .forEach(([label, value]) => {
+      const item = node('div');
+      item.append(node('strong', label), node('span', Number(value || 0).toLocaleString('zh-CN')));
+      counters.append(item);
+    });
+}
+
+$('#demo-speed').onchange = async event => {
+  const select = event.target;
+  select.disabled = true;
+  try {
+    const settings = await api('/api/demo/settings', {method: 'POST', body: JSON.stringify({delay_ms: Number(select.value)})});
+    select.value = String(settings.delay_ms);
+    message(`图块延时已设为 ${settings.delay_ms} 毫秒`);
+  } catch (error) { message(error.message); }
+  finally { select.disabled = false; }
+};
+
+['priority', 'recovery'].forEach(kind => {
+  $(`#${kind}-scenario`).onclick = async () => {
+    const buttons = [$('#priority-scenario'), $('#recovery-scenario')];
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      const result = await api('/api/demo/scenario', {method: 'POST', body: JSON.stringify({kind})});
+      $('#demo-speed').value = String(result.delay_ms);
+      selectJob(result.tickets[0]);
+      message(kind === 'priority' ? '已启动普通与高优先级作业' : '已启动故障恢复作业，可终止忙碌 PID');
+    } catch (error) { message(error.message); }
+    finally { buttons.forEach(button => { button.disabled = false; }); }
+  };
+});
 
 function renderInodes(data) {
   const snapshot = JSON.stringify(data);
@@ -351,6 +515,9 @@ function killButton(pid) {
 function selectJob(ticket) {
   makeImageQueue();
   tileImages.clear();
+  selectedWorkerPid = null;
+  selectedTimelinePid = '';
+  timelineMoreOpen = false;
   currentTicket = ticket;
   currentJob = null;
   $('#tile-select').value = '';
@@ -432,7 +599,15 @@ function renderHeatmap() {
   const events = status.events || [];
   const dispatched = events.filter(event => event.event === 'tile_dispatched');
   const pids = [...new Set(dispatched.map(event => event.worker_pid))];
-  const hueForPid = pid => Math.round((174 + pids.indexOf(pid) * 137.508) % 360);
+  const picker = $('#heatmap-worker');
+  picker.hidden = !workerMode;
+  if (workerMode) {
+    if (!pids.includes(selectedWorkerPid)) selectedWorkerPid = pids[0] ?? null;
+    picker.replaceChildren();
+    pids.forEach(pid => { const option = node('option', `PID ${pid}`); option.value = pid; picker.append(option); });
+    if (selectedWorkerPid !== null) picker.value = String(selectedWorkerPid);
+    picker.disabled = !pids.length;
+  }
   const now = Date.now();
   const durations = dispatched.map(start => {
     const end = events.find(event => event.tile_id === start.tile_id && event.attempt_id === start.attempt_id &&
@@ -440,9 +615,9 @@ function renderHeatmap() {
     return Math.max(1, (end?.timestamp_ms || now) - start.timestamp_ms);
   });
   const maxDuration = Math.max(1, ...durations);
-  const visiblePids = new Set();
+  let selectedCount = 0;
   setInfoTip($('#heatmap-info'), workerMode
-    ? `共 ${tiles.length} 块。每格是一块图像；灰色表示等待，不同颜色对应不同 PID，同色越深表示耗时越长。悬停图块查看细节。`
+    ? `共 ${tiles.length} 块。青绿色高亮选中 PID 的图块，灰色表示其他进程或等待。悬停查看真实 PID 与耗时。`
     : `共 ${tiles.length} 块。每格是一块图像；灰色表示等待，黄色越深表示耗时越长。悬停图块查看细节。`);
   heatmap.style.gridTemplateColumns = `repeat(${Math.ceil(status.width / 64)}, minmax(0, 1fr))`;
   tiles.forEach(tile => {
@@ -453,12 +628,13 @@ function renderHeatmap() {
       const index = dispatched.indexOf(last);
       const duration = durations[index];
       if (tile.state !== 'waiting') {
-        const lightness = workerMode ? 82 - Math.round(30 * duration / maxDuration) : 90 - Math.round(38 * duration / maxDuration);
-        const hue = workerMode ? hueForPid(last.worker_pid) : 43;
-        cell.style.background = `hsl(${hue} ${workerMode ? 72 : 95}% ${lightness}%)`;
-        visiblePids.add(last.worker_pid);
+        cell.style.background = workerMode
+          ? last.worker_pid === selectedWorkerPid ? `hsl(171 72% ${82 - Math.round(30 * duration / maxDuration)}%)` : '#cbd8de'
+          : `hsl(43 95% ${90 - Math.round(38 * duration / maxDuration)}%)`;
+        if (workerMode && last.worker_pid === selectedWorkerPid) selectedCount++;
       }
       cell.title = `图块 ${tile.id} (${tile.x}, ${tile.y})，${tile.width}×${tile.height}\n状态：${tile.state}\n最后执行 PID：${last.worker_pid}\n当前尝试耗时：${duration} ms${tile.state === 'running' ? '（处理中）' : ''}\n尝试次数：${attempts.length}${tile.retried ? '\n发生过重试' : ''}`;
+      if (workerMode) cell.onclick = () => { selectedWorkerPid = last.worker_pid; selectedTimelinePid = String(last.worker_pid); renderHeatmap(); renderTimeline(); };
     } else cell.title = `图块 ${tile.id} (${tile.x}, ${tile.y})，${tile.width}×${tile.height}\n等待分配`;
     heatmap.append(cell);
   });
@@ -468,17 +644,17 @@ function renderHeatmap() {
     legend.className = '';
   } else {
     legend.className = 'heatmap-keys';
-    pids.filter(pid => visiblePids.has(pid)).forEach(pid => {
-      const key = node('span', undefined, 'heatmap-key');
-      const swatch = node('span', undefined, 'heatmap-swatch');
-      swatch.style.background = `hsl(${hueForPid(pid)} 72% 67%)`;
-      key.append(swatch, node('span', `PID ${pid}`));
-      legend.append(key);
-    });
+    const key = node('span', undefined, 'heatmap-key');
+    const swatch = node('span', undefined, 'heatmap-swatch');
+    swatch.style.background = '#20a99a';
+    key.append(swatch, node('span', selectedWorkerPid === null ? '暂无参与进程' : `PID ${selectedWorkerPid} · ${selectedCount} 块`));
+    legend.append(key);
+    if (selectedWorkerPid !== null) legend.append(node('span', '灰色：其他进程或等待', 'small muted'));
   }
 }
 
 $('#heatmap-mode').onchange = renderHeatmap;
+$('#heatmap-worker').onchange = event => { selectedWorkerPid = Number(event.target.value); selectedTimelinePid = event.target.value; renderHeatmap(); renderTimeline(); };
 
 function renderHistory() {
   const body = $('#history');
@@ -549,7 +725,7 @@ $('#grid').onclick = event => {
   const x = (event.clientX - rect.left) * canvas.width / rect.width;
   const y = (event.clientY - rect.top) * canvas.height / rect.height;
   const tile = TileView.tiles(currentJob?.status).find(item => x >= item.x && x < item.x + item.width && y >= item.y && y < item.y + item.height);
-  if (tile) { $('#tile-select').value = tile.id; renderHistory(); }
+  if (tile) { $('#tile-select').value = tile.id; renderHistory(); openToolDrawer('records'); }
 };
 
 function renderTimeline() {
@@ -561,15 +737,25 @@ function renderTimeline() {
   if (currentUser?.role === 'admin' && ['queued', 'running'].includes(currentJob?.state)) {
     const busy = events.filter(event => event.event === 'tile_dispatched' && !events.some(end =>
       end.worker_pid === event.worker_pid && end.tile_id === event.tile_id && end.attempt_id === event.attempt_id && ['tile_committed','worker_exit'].includes(end.event)));
-    [...new Set(busy.map(event => event.worker_pid))].forEach(pid => {
-      controls.append(killButton(pid));
-    });
+    const busyPids = [...new Set(busy.map(event => event.worker_pid))];
+    const shown = selectedTimelinePid ? busyPids.filter(pid => String(pid) === selectedTimelinePid) : busyPids.slice(0, 8);
+    shown.forEach(pid => controls.append(killButton(pid)));
+    if (!selectedTimelinePid && busyPids.length > 8) {
+      const more = node('details', undefined, 'worker-kill-more');
+      more.append(node('summary', `其余 ${busyPids.length - 8} 个忙碌进程的中断按钮`));
+      busyPids.slice(8).forEach(pid => more.append(killButton(pid)));
+      controls.append(more);
+    }
   }
   const tip = $('#timeline-info');
   const guidance = '每段对应一次图块处理。青绿：已完成；黄色：处理中；红色：进程中断；深黄：重试完成。悬停查看耗时，点击查看图块记录。';
   setInfoTip(tip, guidance);
-  if (!events.length) { timeline.append(node('p', '暂无记录', 'muted small')); return; }
   const starts = events.filter(event => event.event === 'tile_dispatched');
+  if (!starts.length) {
+    $('#timeline-pid').replaceChildren(node('option', '参与进程总览'));
+    timeline.append(node('p', '暂无记录', 'muted small'));
+    return;
+  }
   const start = Math.min(...starts.map(event => event.timestamp_ms));
   const lastEvent = Math.max(...events.map(event => event.timestamp_ms));
   const running = starts.some(dispatched => !events.some(end => end.worker_pid === dispatched.worker_pid &&
@@ -580,7 +766,7 @@ function renderTimeline() {
   const formatTime = ms => ms >= 1000 ? `${(ms / 1000).toFixed(1)} 秒` : `${Math.round(ms)} 毫秒`;
   const committed = events.filter(event => event.event === 'tile_committed').length;
   const interrupted = events.filter(event => event.event === 'worker_exit').length;
-  setInfoTip(tip, `${guidance}\n已完成 ${committed} 块；派发 ${starts.length} 次；中断 ${interrupted} 次；时间跨度 ${formatTime(duration)}。`);
+  setInfoTip(tip, `${guidance}\n${new Set(starts.map(event => event.worker_pid)).size} 个 PID 参与；已完成 ${committed} 块；派发 ${starts.length} 次；中断 ${interrupted} 次；时间跨度 ${formatTime(duration)}。参与进程总览默认显示派发图块最多的 8 个 PID，可展开其余进程。`);
   const axis = node('div', undefined, 'time-axis');
   axis.append(node('span', '时间'));
   const ticks = node('div', undefined, 'time-ticks');
@@ -588,7 +774,23 @@ function renderTimeline() {
   axis.append(ticks);
   timeline.append(axis);
   const pids = [...new Set(starts.map(event => event.worker_pid))];
-  pids.forEach(pid => {
+  pids.sort((a, b) => starts.filter(event => event.worker_pid === b).length - starts.filter(event => event.worker_pid === a).length || a - b);
+  const picker = $('#timeline-pid');
+  picker.replaceChildren();
+  const allOption = node('option', '参与进程总览');
+  allOption.value = '';
+  picker.append(allOption);
+  pids.forEach(pid => { const option = node('option', `PID ${pid}`); option.value = pid; picker.append(option); });
+  if (!pids.map(String).includes(selectedTimelinePid)) selectedTimelinePid = '';
+  picker.value = selectedTimelinePid;
+  const visible = selectedTimelinePid ? pids.filter(pid => String(pid) === selectedTimelinePid) : pids.slice(0, 8);
+  const extra = !selectedTimelinePid && pids.length > 8 ? node('details', undefined, 'time-more') : null;
+  if (extra) {
+    extra.append(node('summary', `其余 ${pids.length - 8} 个参与进程`));
+    extra.open = timelineMoreOpen;
+    extra.ontoggle = () => { timelineMoreOpen = extra.open; };
+  }
+  const appendRow = (pid, destination) => {
     const row = node('div', undefined, 'time-row');
     const pidStarts = starts.filter(event => event.worker_pid === pid);
     const details = pidStarts.map(dispatched => ({dispatched, end: events.find(event =>
@@ -614,9 +816,16 @@ function renderTimeline() {
       track.append(bar);
     });
     row.append(track);
-    timeline.append(row);
-  });
+    destination.append(row);
+  };
+  visible.forEach(pid => appendRow(pid, timeline));
+  if (extra) {
+    pids.slice(8).forEach(pid => appendRow(pid, extra));
+    timeline.append(extra);
+  }
 }
+
+$('#timeline-pid').onchange = event => { selectedTimelinePid = event.target.value; if (selectedTimelinePid) selectedWorkerPid = Number(selectedTimelinePid); renderTimeline(); renderHeatmap(); };
 
 $('#compare-image').onclick = () => {
   showSource = !showSource;
@@ -708,6 +917,27 @@ document.querySelectorAll('.info-tip').forEach(tip => {
   tip.addEventListener('blur', () => hideInfoTooltip(tip));
 });
 window.addEventListener('scroll', () => { if (activeInfoTip) hideInfoTooltip(activeInfoTip); }, true);
+$('#drawer-monitor').append($('#server-jobs-panel'), $('#queues-panel'));
+$('#drawer-storage').append($('#inodes-panel'));
+$('#drawer-records').append($('#timeline-panel'), $('#history-panel'));
+$('#drawer-demo').append($('#demo-panel'));
+$('#main-panel').append($('#tool-drawer'));
+function openToolDrawer(section = currentUser?.role === 'admin' ? 'monitor' : 'records') {
+  if (currentUser?.role !== 'admin' && section !== 'records') section = 'records';
+  document.querySelectorAll('.drawer-nav button').forEach(button => {
+    button.classList.toggle('active', button.dataset.tool === section);
+    button.setAttribute('aria-current', button.dataset.tool === section ? 'page' : 'false');
+  });
+  document.querySelectorAll('.drawer-content').forEach(content => { content.hidden = content.id !== `drawer-${section}`; });
+  const drawer = $('#tool-drawer');
+  drawer.hidden = false;
+  drawer.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+$('#open-tools').onclick = () => openToolDrawer();
+$('#close-tools').onclick = () => { $('#tool-drawer').hidden = true; $('#open-tools').focus(); };
+document.querySelectorAll('.drawer-nav button').forEach(button => {
+  button.onclick = () => openToolDrawer(button.dataset.tool);
+});
 setInterval(() => { if (currentUser) refresh().catch(error => message(error.message)); }, 2000);
 async function initialize() {
   if (demoSlot === null) {

@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <charconv>
+#include <cstring>
 #include <cstdlib>
 #include <condition_variable>
 #include <deque>
@@ -54,7 +56,7 @@ struct SharedScheduler::State {
     std::vector<std::unique_ptr<Worker>> workers;
     std::vector<std::thread> threads;
 #ifdef OS_EXTENSIONS
-    os_ext::PolicyQueue<Task> ready{os_ext::scheduling_policy_from_env()};
+    os_ext::PolicyQueue<Task> ready{os_ext::scheduling_policy_from_env(), os_ext::aging_ms_from_env()};
 #else
     std::deque<Task> high_queue;
     std::deque<Task> normal_queue;
@@ -63,11 +65,18 @@ struct SharedScheduler::State {
     std::condition_variable changed;
     std::unordered_map<unsigned long, BusyWorker> busy;
     std::unordered_map<std::string, std::shared_ptr<Job>> active_jobs;
+    unsigned delay_ms = 0;
     bool stopping = false;
     bool demo_failure_injected = false;
 
     explicit State(std::filesystem::path path, unsigned count) : executable(std::move(path)) {
-        if (count == 0 || count > 16) throw std::runtime_error("worker count must be 1..16");
+        if (const auto* configured = std::getenv("OS_DEMO_DELAY_MS")) {
+            const auto* end = configured + std::strlen(configured);
+            const auto parsed = std::from_chars(configured, end, delay_ms);
+            if (parsed.ec != std::errc{} || parsed.ptr != end || delay_ms > 2000)
+                throw std::runtime_error("OS_DEMO_DELAY_MS must be 0..2000");
+        }
+        if (count == 0 || count > 50) throw std::runtime_error("worker count must be 1..50");
         for (unsigned slot = 0; slot < count; ++slot) workers.push_back(std::make_unique<Worker>(executable));
         try {
             for (unsigned slot = 0; slot < count; ++slot) threads.emplace_back([this, slot] { run_slot(slot); });
@@ -142,11 +151,13 @@ struct SharedScheduler::State {
             Task task;
             unsigned attempt = 0;
             bool inject = false;
+            unsigned task_delay = 0;
             {
                 std::unique_lock<std::mutex> lock(mutex);
                 changed.wait(lock, [&] { return stopping || !empty(); });
                 if (empty()) break;
                 task = take();
+                task_delay = delay_ms;
                 if (task.job->failed) continue;
                 auto& job = *task.job;
                 inject = !job.injected && (job.inject_failure ||
@@ -172,7 +183,7 @@ struct SharedScheduler::State {
             try {
                 Bytes pixels;
                 try {
-                    pixels = workers[slot]->process(job.operation, extract_tile(job.source, tile), inject);
+                    pixels = workers[slot]->process(job.operation, extract_tile(job.source, tile), inject, task_delay);
                     if (pixels.size() != static_cast<std::size_t>(tile.width) * tile.height * 3) {
                         throw std::runtime_error("worker returned an invalid tile length");
                     }
@@ -367,3 +378,21 @@ std::future<SchedulerResult> SharedScheduler::submit(std::string job_id, Image s
     state_->changed.notify_all();
     return future;
 }
+
+unsigned SharedScheduler::delay() const {
+    std::lock_guard<std::mutex> lock(state_->mutex);
+    return state_->delay_ms;
+}
+
+void SharedScheduler::set_delay(unsigned milliseconds) {
+    if (milliseconds > 2000) throw std::runtime_error("delay must be 0..2000");
+    std::lock_guard<std::mutex> lock(state_->mutex);
+    state_->delay_ms = milliseconds;
+}
+
+#ifdef OS_EXTENSIONS
+std::string SharedScheduler::policy_name() const {
+    return os_ext::scheduling_policy_name(state_->ready.policy());
+}
+unsigned SharedScheduler::aging_ms() const { return state_->ready.aging_ms(); }
+#endif

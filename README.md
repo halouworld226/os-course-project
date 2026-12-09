@@ -2,7 +2,7 @@
 
 文档按主题归档，入口见 [文档导航](docs/README.md)。
 
-2026 秋季操作系统实训。C++17 实现服务端、共享四工作进程池、两级优先队列、进程退出恢复和自建 inode 磁盘镜像；Python 标准库提供网页与测试，浏览器展示真实图块、队列、PID 和执行记录。
+2026 秋季操作系统实训。C++17 实现服务端、共享工作进程池、两级优先队列、进程退出恢复和自建 inode 磁盘镜像；Python 标准库提供网页与测试，浏览器展示真实图块、队列、PID 和执行记录。演示默认启动 32 个 worker、老化调度和 256 块数据缓存，可调整配置。
 
 本分支新增 LRU 缓存、整盘备份恢复、三种调度策略比较和服务器崩溃续算，代码集中在 `extensions/`，默认构建仍为基础版。使用扩展版请看 [扩展说明](extensions/README.md) 和 [Windows 测试指南（简版）](extensions/docs/WINDOWS-TEST-MANUAL.md)。扩展的实测记录为 Windows，Linux 扩展验收仍待完成。
 
@@ -12,7 +12,7 @@
 
 | 项目 | 状态 |
 |---|---|
-| 四个真实常驻 worker，多作业共享进程池 | 已实现、已测试 |
+| 真实常驻 worker，多作业共享进程池；演示默认 32 个 | 已实现、已测试 |
 | 普通／高优先级，图块级非抢占，同级 FIFO | 默认严格高优先级；普通图块等待时间不会改变其优先级 |
 | 管理员终止、Linux `kill -9`、回收／补进程／重派、唯一提交 | 已实现，真实 Linux TCP 测试通过 |
 | 灰度／反色、边缘图块、最终拼图与逐像素校验 | 已实现、已测试 |
@@ -60,7 +60,7 @@ python3 build.py --test --tcp
 
 ```bash
 cd ~/os-course-project
-OS_DEMO_DELAY_MS=1000 ./build/os_server 8080 "$HOME/.local/share/os-course-project/data"
+OS_WORKERS=32 OS_DEMO_DELAY_MS=1000 ./build/os_server 8080 "$HOME/.local/share/os-course-project/data"
 ```
 
 **终端 B：启动网页。**
@@ -90,7 +90,7 @@ python3 web.py --port 8080 --data "$HOME/.local/share/os-course-project/web" --w
 python3 web.py --server ./build/os_server --data "$HOME/.local/share/os-course-project/local-demo"
 ```
 
-它同样有真实进程、队列和图像结果。课程网络验收运行上面的 TCP 模式和 `--tcp` 测试。Windows 原生开发可用 UCRT MinGW g++，执行 `python build.py --test`，再运行 `python web.py --server build/os_server.exe --data demo-data`；正式演示仍在 Linux 完成。
+它同样有真实进程、队列和图像结果。课程网络验收运行上面的 TCP 模式和 `--tcp` 测试。Windows 原生开发可用 UCRT MinGW g++，执行 `python build.py --test`，再运行 `powershell -ExecutionPolicy Bypass -File start.ps1`。脚本编译并启动扩展版，默认使用 32 个 worker、aging 调度、1000 毫秒老化阈值、256 块数据缓存和零图块延时；可用 `-Workers`、`-Policy`、`-AgingMs`、`-CacheBlocks`、`-DelayMs` 调整。正式演示仍在 Linux 完成。
 
 ## 3. 人工测试与截图清单
 

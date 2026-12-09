@@ -24,6 +24,16 @@
 
 namespace {
 
+unsigned max_outstanding_jobs() {
+    const char* value = std::getenv("OS_MAX_JOBS");
+    if (!value) return 8;
+    unsigned count = 0;
+    const auto parsed = std::from_chars(value, value + std::char_traits<char>::length(value), count);
+    if (parsed.ec != std::errc{} || *parsed.ptr != '\0' || count < 1 || count > 80)
+        throw std::runtime_error("OS_MAX_JOBS must be between 1 and 80");
+    return count;
+}
+
 std::string json_string(const std::string& value) {
     constexpr char hex[] = "0123456789abcdef";
     std::string result = "\"";
@@ -67,7 +77,7 @@ class JobService {
 public:
     JobService(JobStore& store, const std::filesystem::path& executable, unsigned workers)
         : store_(store), scheduler_(std::make_unique<SharedScheduler>(executable, workers)) {
-        background_.reserve(8);
+        background_.reserve(max_outstanding_jobs());
 #ifdef OS_EXTENSIONS
         for (const auto& job : store_.recovery().scan()) {
             try { submit(job.operation, job.source, job.high, false, false, job.owner, &job); }
@@ -91,7 +101,7 @@ public:
         background_.erase(std::remove_if(background_.begin(), background_.end(), [](auto& task) {
             return task.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
         }), background_.end());
-        if (background_.size() >= 8) throw std::runtime_error("eight jobs already outstanding");
+        if (background_.size() >= max_outstanding_jobs()) throw std::runtime_error("too many jobs outstanding");
         auto image = decode_ppm(source);
         const auto tiles = partition(image);
         const std::string name = operation == Operation::grayscale ? "grayscale" : "invert";
@@ -266,6 +276,12 @@ public:
         return Bytes(json.begin(), json.end());
     }
 
+    unsigned delay() const { return scheduler_->delay(); }
+    void set_delay(unsigned milliseconds) { scheduler_->set_delay(milliseconds); }
+#ifdef OS_EXTENSIONS
+    std::string policy_name() const { return scheduler_->policy_name(); }
+    unsigned aging_ms() const { return scheduler_->aging_ms(); }
+#endif
     bool terminate(unsigned long pid) { return scheduler_->terminate_worker(pid); }
 
     Bytes queues() {
@@ -338,6 +354,10 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
             reply.assign(id.begin(), id.end());
         } else if (command.rfind("CANCEL ", 0) == 0) {
             reply = service.cancel(command.substr(7), user);
+        } else if (command.rfind("REMOVE ", 0) == 0) {
+            store.remove_completed(command.substr(7), user);
+            const std::string result = "{\"removed\":true}";
+            reply.assign(result.begin(), result.end());
         } else if (command.rfind("STATUS ", 0) == 0) {
             service.authorize(command.substr(7), user);
             reply = service.status(command.substr(7));
@@ -360,18 +380,29 @@ void serve(RequestStream& client, JobStore& store, JobService& service, bool aut
 #ifdef OS_EXTENSIONS
         } else if (command == "EXTENSIONS") {
             if (user != "admin") throw std::runtime_error("administrator required");
-            const auto policy = os_ext::scheduling_policy_from_env();
-            const auto policy_name = policy == os_ext::SchedulingPolicy::Priority ? "priority" :
-                policy == os_ext::SchedulingPolicy::Fifo ? "fifo" : "round_robin";
+            const auto policy_name = service.policy_name();
             const auto stats = store.filesystem().cache_statistics();
             std::ostringstream json;
-            json << "{\"policy\":\"" << policy_name << "\",\"recovery\":" << (store.recovery().enabled() ? "true" : "false")
+            json << "{\"policy\":\"" << policy_name << "\",\"aging_ms\":" << service.aging_ms()
+                 << ",\"recovery\":" << (store.recovery().enabled() ? "true" : "false")
                  << ",\"cache\":{\"capacity\":" << stats.capacity << ",\"entries\":" << stats.entries
                  << ",\"hits\":" << stats.hits << ",\"misses\":" << stats.misses << ",\"disk_reads\":" << stats.disk_reads
                  << ",\"evictions\":" << stats.evictions << ",\"invalidations\":" << stats.invalidations << "}}";
             const auto value = json.str();
             reply.assign(value.begin(), value.end());
 #endif
+        } else if (command == "CONFIG" || command.rfind("DELAY ", 0) == 0) {
+            if (user != "admin") throw std::runtime_error("administrator required");
+            if (command != "CONFIG") {
+                unsigned delay = 0;
+                const auto value = std::string_view(command).substr(6);
+                const auto parsed = std::from_chars(value.data(), value.data() + value.size(), delay);
+                if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() || delay > 2000)
+                    throw std::runtime_error("delay must be 0..2000");
+                service.set_delay(delay);
+            }
+            const auto json = "{\"delay_ms\":" + std::to_string(service.delay()) + "}";
+            reply.assign(json.begin(), json.end());
         } else if (command == "ACTIVE") {
             if (user != "admin") throw std::runtime_error("administrator required");
             reply = service.active();
@@ -458,8 +489,8 @@ int main(int argc, char** argv) {
         unsigned worker_count = 4;
         if (const char* configured = std::getenv("OS_WORKERS")) {
             const auto parsed = std::from_chars(configured, configured + std::char_traits<char>::length(configured), worker_count);
-            if (parsed.ec != std::errc{} || *parsed.ptr != '\0' || worker_count == 0 || worker_count > 16)
-                throw std::runtime_error("OS_WORKERS must be between 1 and 16");
+            if (parsed.ec != std::errc{} || *parsed.ptr != '\0' || worker_count == 0 || worker_count > 50)
+                throw std::runtime_error("OS_WORKERS must be between 1 and 50");
         }
         JobService service(store, executable, worker_count);
         if (std::string_view(argv[1]) == "--session") {

@@ -178,6 +178,54 @@ class WebApp:
                 self.jobs[ticket].update(state="failed", error=str(error))
                 self.save()
 
+    def scenario(self, kind):
+        if self.serialize_backend:
+            raise ValueError('需要常驻 C++ 服务。')
+        settings = json.loads(self.send('CONFIG'))
+        if settings['delay_ms'] < 1000:
+            self.send('DELAY 1000')
+        image = b'P6\n512 512\n255\n' + bytes((23, 91, 187)) * (512 * 512)
+        count = 2 if kind == 'priority' else 1
+        with self.lock:
+            pending = sum(job['state'] in ('processing', 'queued', 'running') for job in self.jobs.values())
+            if pending + count > 8:
+                raise ValueError('请等待当前作业完成后再启动演示。')
+            tickets = []
+            for index in range(count):
+                ticket = secrets.token_hex(12)
+                self.jobs[ticket] = {'ticket': ticket, 'owner': 'admin', 'operation': 'invert',
+                                     'priority': 'high' if index else 'normal', 'fault_requested': False,
+                                     'state': 'processing', 'scenario': kind}
+                tickets.append(ticket)
+            self.save()
+        self.executor.submit(self.complete, tickets[0], 'invert', image, False, 'normal')
+        if kind == 'priority':
+            high_image = (STATIC.parent / 'samples' / 'high.ppm').read_bytes()
+            def enqueue_high():
+                try:
+                    deadline = time.monotonic() + 10
+                    while time.monotonic() < deadline:
+                        with self.lock:
+                            normal = dict(self.jobs[tickets[0]])
+                        job_id = normal.get('job_id')
+                        if job_id:
+                            status = json.loads(self.send('STATUS ' + job_id))
+                            queues = json.loads(self.send('QUEUES'))
+                            if (any(event['event'] == 'tile_dispatched' for event in status['events']) and
+                                    any(tile['job_id'] == job_id for tile in queues['normal_queue'])):
+                                self.complete(tickets[1], 'invert', high_image, False, 'high')
+                                return
+                        if normal['state'] in ('failed', 'cancelled', 'complete'):
+                            break
+                        time.sleep(.02)
+                    raise ValueError('未观察到普通队列积压，未提交高优先级作业。')
+                except Exception as error:
+                    with self.lock:
+                        self.jobs[tickets[1]].update(state='failed', error=str(error))
+                        self.save()
+            self.executor.submit(enqueue_high)
+        return {'kind': kind, 'tickets': tickets, 'delay_ms': max(settings['delay_ms'], 1000)}
+
     def authenticated(self, headers):
         cookie = SimpleCookie()
         try:
@@ -308,6 +356,20 @@ class WebApp:
             if not self.demo:
                 return self.response(503, {'error': '请使用 --server 指定本地 C++ 程序。'})
             try:
+                if path == '/api/demo/settings' and method in ('GET', 'POST'):
+                    if method == 'POST':
+                        supplied = json.loads(body)
+                        delay = supplied.get('delay_ms') if isinstance(supplied, dict) else None
+                        if type(delay) is not int or not 0 <= delay <= 2000:
+                            return self.response(400, {'error': 'delay_ms 必须是 0～2000 的整数。'})
+                        return self.response(200, json.loads(self.send(f'DELAY {delay}')))
+                    return self.response(200, json.loads(self.send('CONFIG')))
+                if method == 'POST' and path == '/api/demo/scenario':
+                    supplied = json.loads(body)
+                    kind = supplied.get('kind') if isinstance(supplied, dict) else None
+                    if kind not in ('priority', 'recovery'):
+                        return self.response(400, {'error': 'kind 必须是 priority 或 recovery。'})
+                    return self.response(202, self.scenario(kind))
                 if method == 'GET' and path == '/api/demo/sample':
                     index = int(query.get('client', ['-1'])[0])
                     if index not in range(4):
@@ -415,13 +477,27 @@ class WebApp:
                                  'priority': status['priority'], 'state': status['state'],
                                  'status': status, 'fault_requested': True})
             return self.response(200, {"jobs": jobs})
-        if method in ("GET", "POST") and path.startswith("/api/jobs/"):
+        if method in ("GET", "POST", "DELETE") and path.startswith("/api/jobs/"):
             pieces = path.split("/")
             ticket = pieces[3]
             with self.lock:
                 job = dict(self.jobs.get(ticket, {}))
             if not job or (job["owner"] != username and ACCOUNTS[username] != "admin"):
                 return self.response(404, {"error": "Job not found"})
+            if method == "DELETE":
+                if len(pieces) != 4 or ticket.startswith("demo-"):
+                    return self.response(404, {"error": "Unknown job endpoint"})
+                if job["state"] not in ("complete", "failed", "cancelled", "unavailable"):
+                    return self.response(409, {"error": "运行中的作业请先取消"})
+                if job["state"] == "complete":
+                    try:
+                        self.send(f"REMOVE {job['job_id']}", username=username)
+                    except (OSError, ValueError) as error:
+                        return self.response(409, {"error": str(error)})
+                with self.lock:
+                    self.jobs.pop(ticket, None)
+                    self.save()
+                return self.response(200, {"removed": True})
             if method == "POST":
                 if pieces[4:] != ["cancel"]:
                     return self.response(404, {"error": "Unknown job endpoint"})
@@ -487,6 +563,7 @@ def handler_for(app):
 
         do_GET = handle_request
         do_POST = handle_request
+        do_DELETE = handle_request
 
     return Handler
 

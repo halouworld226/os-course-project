@@ -1,0 +1,44 @@
+{
+  "collected_utc": "2026-12-07T15:40:57.822781+00:00",
+  "container_id": "fc553aec4f7122259c764e84dba18f4e35394973800bbc41aa202238f1cfdaec",
+  "image_id": "sha256:6db51aab669dc8fdfc9e75f42a5d8fe86a7379dc9b7656853e623c22b27b5583",
+  "state": {
+    "Status": "running",
+    "Running": true,
+    "Paused": false,
+    "Restarting": false,
+    "OOMKilled": false,
+    "Dead": false,
+    "Pid": 22798,
+    "ExitCode": 0,
+    "Error": "",
+    "StartedAt": "2026-12-07T15:37:40.689627445Z",
+    "FinishedAt": "0001-01-01T00:00:00Z"
+  },
+  "config": {
+    "Init": true,
+    "Privileged": true,
+    "CpusetCpus": "0,1",
+    "Memory": 4294967296,
+    "MemorySwap": 4294967296,
+    "PidsLimit": 256,
+    "NetworkMode": "none"
+  },
+  "user": "root",
+  "mounts": [
+    {
+      "Type": "volume",
+      "Name": "os-9954dbe-cold-cache-20261207",
+      "Source": "/var/lib/docker/volumes/os-9954dbe-cold-cache-20261207/_data",
+      "Destination": "/work",
+      "Driver": "local",
+      "Mode": "z",
+      "RW": true,
+      "Propagation": ""
+    }
+  ],
+  "kernel": "6.6.87.2-microsoft-standard-WSL2",
+  "filesystem": "Filesystem     Type  1K-blocks    Used Available Use% Mounted on\n/dev/sde       ext4 1055762868 4571040 997488356   1% /work\n",
+  "other_workload": "pharmacy-web was restarting before and during measurement; it was not stopped or altered",
+  "docker_ps_at_collection": "os-9954dbe-cold-cache-20261207 Up 3 minutes\npharmacy-web Restarting (1) 17 seconds ago\n"
+}

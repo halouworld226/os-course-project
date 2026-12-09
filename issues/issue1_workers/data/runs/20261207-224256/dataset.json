@@ -1,0 +1,26 @@
+[
+  {
+    "index": 0,
+    "bytes": 10279,
+    "tiles": 1,
+    "priority": "high"
+  },
+  {
+    "index": 1,
+    "bytes": 60045,
+    "tiles": 9,
+    "priority": "normal"
+  },
+  {
+    "index": 2,
+    "bytes": 350040,
+    "tiles": 36,
+    "priority": "normal"
+  },
+  {
+    "index": 3,
+    "bytes": 2048631,
+    "tiles": 182,
+    "priority": "high"
+  }
+]

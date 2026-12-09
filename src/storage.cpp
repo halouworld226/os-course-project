@@ -1,11 +1,25 @@
 #include "storage.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
+#include <cstdlib>
 #include <stdexcept>
 #include <utility>
 
-JobStore::JobStore(std::filesystem::path root) : disk_(root / "disk.img")
+namespace {
+std::uint64_t disk_capacity() {
+    const char* value = std::getenv("OS_DISK_MIB");
+    if (!value) return 128ULL * 1024 * 1024;
+    unsigned mib = 0;
+    const auto parsed = std::from_chars(value, value + std::char_traits<char>::length(value), mib);
+    if (parsed.ec != std::errc{} || *parsed.ptr != '\0' || mib < 4 || mib > 1024)
+        throw std::runtime_error("OS_DISK_MIB must be between 4 and 1024");
+    return std::uint64_t(mib) * 1024 * 1024;
+}
+}
+
+JobStore::JobStore(std::filesystem::path root) : disk_(root / "disk.img", disk_capacity())
 #ifdef OS_EXTENSIONS
     , recovery_(disk_)
 #endif
@@ -75,6 +89,16 @@ void JobStore::abort(const std::string& job_id) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto path = job_path(job_id);
     if (disk_.exists(path + "/status.json")) return;
+    disk_.remove_tree(path);
+}
+
+void JobStore::remove_completed(const std::string& job_id, const std::string& user) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto path = job_path(job_id);
+    if (!disk_.exists(path + "/status.json")) throw std::runtime_error("completed job not found");
+    const auto bytes = disk_.read(path + "/owner.txt");
+    const std::string owner(bytes.begin(), bytes.end());
+    if (user != "admin" && user != owner) throw std::runtime_error("permission denied");
     disk_.remove_tree(path);
 }
 

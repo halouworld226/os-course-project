@@ -1,0 +1,20 @@
+{
+  "profile": "e_2c2g",
+  "spec": {
+    "name": "经济型 ecs.e-c1m1.large · 2核2GB",
+    "vcpus": 2,
+    "memory_gib": 2,
+    "iops": 8000,
+    "disk_gbps": 0.4,
+    "source": "https://www.alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families"
+  },
+  "model": {
+    "cpu_us_per_pixel": 0.02,
+    "ipc_ms_per_tile": 0.1,
+    "serial_ms_per_tile": 0.3,
+    "io_ops_per_tile": 4,
+    "write_copies": 3
+  },
+  "repeats": 3,
+  "images": 80
+}

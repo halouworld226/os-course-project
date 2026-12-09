@@ -21,6 +21,7 @@ public:
     void save_tile(const std::string& job_id, unsigned tile_id, const Bytes& pixels);
     void finish(const std::string& job_id, const Bytes& image, const std::string& status_json);
     void abort(const std::string& job_id);
+    void remove_completed(const std::string& job_id, const std::string& user);
     Bytes status(const std::string& job_id) const;
     Bytes download(const std::string& job_id) const;
     Bytes source(const std::string& job_id) const;

@@ -1,0 +1,7 @@
+{
+  "e_2c2g": {"name": "经济型 ecs.e-c1m1.large · 2核2GB", "vcpus": 2, "memory_gib": 2, "iops": 8000, "disk_gbps": 0.4, "source": "https://www.alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families"},
+  "e_2c4g": {"name": "经济型 ecs.e-c1m2.large · 2核4GB", "vcpus": 2, "memory_gib": 4, "iops": 8000, "disk_gbps": 0.4, "source": "https://www.alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families"},
+  "e_4c8g": {"name": "经济型 ecs.e-c1m2.xlarge · 4核8GB", "vcpus": 4, "memory_gib": 8, "iops": 16000, "disk_gbps": 0.8, "source": "https://www.alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families"},
+  "c8i_2c4g": {"name": "计算型 ecs.c8i.large · 2核4GB", "vcpus": 2, "memory_gib": 4, "iops": 25000, "disk_gbps": 2.0, "source": "https://www.alibabacloud.com/help/en/ecs/user-guide/compute-optimized-instance-families"},
+  "c8i_4c8g": {"name": "计算型 ecs.c8i.xlarge · 4核8GB", "vcpus": 4, "memory_gib": 8, "iops": 50000, "disk_gbps": 2.5, "source": "https://www.alibabacloud.com/help/en/ecs/user-guide/compute-optimized-instance-families"}
+}

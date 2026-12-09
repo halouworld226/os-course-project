@@ -11,3 +11,8 @@ target_sources(os_server PRIVATE ${CMAKE_CURRENT_LIST_DIR}/recovery/checkpoint.c
 if(TARGET storage_check)
     target_sources(storage_check PRIVATE ${CMAKE_CURRENT_LIST_DIR}/recovery/checkpoint.cpp)
 endif()
+if(BUILD_TESTING)
+    add_executable(aging_check ${CMAKE_CURRENT_LIST_DIR}/tests/aging_check.cpp)
+    target_compile_features(aging_check PRIVATE cxx_std_17)
+    add_test(NAME aging_queue_boundaries COMMAND aging_check)
+endif()
