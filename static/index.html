@@ -37,7 +37,7 @@
           <section id="queues-panel" class="panel" hidden><div class="section-title"><h2>就绪队列与工作进程 <span id="queue-info" class="info-tip" tabindex="0" title="按服务端队列顺序显示等待中的图块和忙碌进程。下方汇总当前作业列表中各 PID 的图块记录。">i</span></h2><label class="delay-control">图块延时<select id="demo-speed" aria-label="每块图像的模拟延时"><option value="0">关闭</option><option value="1000">1 秒</option><option value="2000">2 秒</option></select></label></div><div class="scenario-actions"><button id="priority-scenario" class="secondary" type="button">优先级排队演示</button><button id="recovery-scenario" class="secondary" type="button">故障恢复演示</button></div><div class="queues"><div><h3>高优先级 <span id="high-count"></span></h3><ol id="high-queue"></ol></div><div><h3>普通优先级 <span id="normal-count"></span></h3><ol id="normal-queue"></ol></div></div><div id="global-workers"></div><div class="worker-overview"><h3>进程池任务统计 <span id="worker-overview-info" class="info-tip" tabindex="0" title="汇总当前作业列表可见的图块事件；处理时长从派发到提交或进程退出。事件被截断时只统计已返回的记录。点击 PID 查看对应作业。">i</span></h3><div id="worker-overview"></div></div></section>
           <section class="panel result-panel"><div class="section-title"><div><h2 id="result-title">选择一个作业</h2><p id="job-details" class="muted small">完成后可以查看图像与图块记录。</p></div><div class="result-actions"><button id="cancel-job" type="button" class="secondary" hidden>取消作业</button><button id="compare-image" type="button" class="secondary" hidden>查看原图</button><a id="download" class="button secondary" hidden>下载结果</a></div></div>
             <p id="processing" class="notice" hidden>服务端正在处理。</p>
-            <div id="preview-wrap" hidden><div class="image-stage"><img id="preview" alt="处理后的完整图像" hidden><img id="source-preview" alt="原始图像" hidden><canvas id="grid" aria-label="点击图块查看执行记录"></canvas></div><span class="info-tip" tabindex="0" title="灰：等待；黄：运行；实际像素：已完成；红框：重试。点击图块查看尝试记录。查看原图时不显示图块线。">i</span></div>
+            <div id="preview-wrap" hidden><div class="image-stage"><img id="preview" alt="处理后的完整图像" hidden><img id="source-preview" alt="原始图像" hidden><canvas id="grid" aria-label="单击图块查看记录，双击打开详情"></canvas></div><span class="info-tip" tabindex="0" title="灰：等待；黄：运行；实际像素：已完成；红框：重试。单击图块查看尝试记录，双击打开单块详情。查看原图时不显示图块线。">i</span></div>
             <div id="heatmap-panel" hidden><div class="heatmap-head"><h3>图块处理热力图 <span id="heatmap-info" class="info-tip" tabindex="0" title="每格是一块图像。耗时模式用黄色深浅表示处理时间；工作进程模式高亮选中 PID 的图块。灰色表示等待或其他进程，悬停查看图块细节。">i</span></h3><div class="heatmap-actions"><select id="heatmap-mode" aria-label="热力图显示模式"><option value="duration">处理耗时</option><option value="worker">工作进程</option></select><select id="heatmap-worker" aria-label="选择工作进程" hidden></select></div></div><div id="heatmap" aria-label="图块处理热力图"></div><div id="heatmap-legend"></div></div>
             <div id="empty" class="empty">上传图片，或从左侧选择已完成的作业。</div>
           </section>
@@ -67,6 +67,20 @@
     <section id="tool-drawer" aria-labelledby="drawer-title"><div class="drawer-shell"><div class="drawer-head"><div><span class="drawer-eyebrow">实验工具</span><h2 id="drawer-title">监控与记录</h2></div><button id="close-tools" class="secondary" type="button" aria-label="收起工具内容" hidden>收起</button></div><nav class="drawer-nav" aria-label="工具分类"><button type="button" data-tool="monitor" data-admin-tool>全局监控</button><button type="button" data-tool="storage" data-admin-tool>文件系统</button><button type="button" data-tool="records">执行记录</button><button type="button" data-tool="demo" data-admin-tool>多客户端</button></nav><div id="drawer-monitor" class="drawer-content" hidden></div><div id="drawer-storage" class="drawer-content" hidden></div><div id="drawer-records" class="drawer-content" hidden></div><div id="drawer-demo" class="drawer-content" hidden></div></div></section>
     <p id="message" role="status" class="message" hidden></p>
   </main>
+  <div id="tile-detail-overlay" class="tile-detail-overlay" hidden>
+    <section class="tile-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="tile-detail-title">
+      <div class="tile-detail-head"><div><h2 id="tile-detail-title">单块执行详情</h2><p id="tile-detail-subtitle" class="muted small"></p></div><button id="tile-detail-close" class="secondary" type="button" aria-label="关闭图块详情">关闭</button></div>
+      <div class="tile-detail-content">
+        <div class="section-title"><h3>图块概况</h3><span id="tile-detail-state" class="tile-detail-state"></span></div>
+        <div id="tile-detail-metrics" class="tile-detail-metrics"></div>
+        <div class="section-title"><h3>尝试与耗时 <span class="info-tip" tabindex="0" title="横条按派发到结束的实际时间绘制。青绿：提交成功；黄色：处理中；红色：进程退出；深黄：重试成功。两次派发之间的空白表示重新排队后的等待。">i</span></h3></div>
+        <div id="tile-detail-axis" class="tile-detail-axis"></div>
+        <div id="tile-detail-attempts" class="tile-detail-attempts"></div>
+        <div class="section-title"><h3>事件顺序</h3></div>
+        <div class="table-scroll"><table><thead><tr><th>时间</th><th>尝试</th><th>PID</th><th>事件</th><th>距上个事件</th></tr></thead><tbody id="tile-detail-events"></tbody></table></div>
+      </div>
+    </section>
+  </div>
   <script src="/tile-state.js"></script>
   <script src="/tile-loader.js"></script>
   <script src="/app.js"></script>

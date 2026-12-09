@@ -8,7 +8,10 @@ function assetUrl(path) {
 let currentUser = null;
 let currentTicket = null;
 let currentJob = null;
+let detailTileId = null;
+let detailPreviousFocus = null;
 let selectedWorkerPid = null;
+let heatmapClickTimer;
 let selectedTimelinePid = '';
 let timelineMoreOpen = false;
 let showSource = false;
@@ -84,6 +87,7 @@ function node(tag, text, className) {
 }
 
 function showUser(user) {
+  closeTileDetail();
   currentTicket = null;
   currentJob = null;
   selectedWorkerPid = null;
@@ -515,6 +519,7 @@ function killButton(pid) {
 }
 
 function selectJob(ticket) {
+  closeTileDetail();
   makeImageQueue();
   tileImages.clear();
   selectedWorkerPid = null;
@@ -547,6 +552,7 @@ function renderJob(job) {
   if (currentJob?.ticket !== job.ticket || job.state !== 'complete') showSource = false;
   if (['failed', 'cancelled'].includes(job.state) && currentJob?.state !== job.state) makeImageQueue();
   currentJob = job;
+  if (detailTileId !== null) renderTileDetail();
   $('#result-title').textContent = `${operationNames[job.operation]} · ${stateNames[job.state] || job.state}`;
   const status = job.status;
   $('#job-details').textContent = job.error || (status ? `${job.owner} · ${job.job_id} · ${status.tile_complete}/${status.tile_total} 块已提交` : `${job.owner} · 提交处理中`);
@@ -619,13 +625,14 @@ function renderHeatmap() {
   const maxDuration = Math.max(1, ...durations);
   let selectedCount = 0;
   setInfoTip($('#heatmap-info'), workerMode
-    ? `共 ${tiles.length} 块。青绿色高亮选中 PID 的图块，灰色表示其他进程或等待。悬停查看真实 PID 与耗时。`
-    : `共 ${tiles.length} 块。每格是一块图像；灰色表示等待，黄色越深表示耗时越长。悬停图块查看细节。`);
+    ? `共 ${tiles.length} 块。青绿色高亮选中 PID 的图块，灰色表示其他进程或等待。悬停查看真实 PID 与耗时；双击打开单块详情。`
+    : `共 ${tiles.length} 块。每格是一块图像；灰色表示等待，黄色越深表示耗时越长。悬停查看细节，双击打开单块详情。`);
   heatmap.style.gridTemplateColumns = `repeat(${Math.ceil(status.width / 64)}, minmax(0, 1fr))`;
   tiles.forEach(tile => {
     const attempts = dispatched.filter(event => event.tile_id === tile.id);
     const last = attempts[attempts.length - 1];
     const cell = node('div', undefined, 'heatmap-cell');
+    cell.ondblclick = () => { clearTimeout(heatmapClickTimer); openTileDetail(tile.id); };
     if (last) {
       const index = dispatched.indexOf(last);
       const duration = durations[index];
@@ -636,7 +643,15 @@ function renderHeatmap() {
         if (workerMode && last.worker_pid === selectedWorkerPid) selectedCount++;
       }
       cell.title = `图块 ${tile.id} (${tile.x}, ${tile.y})，${tile.width}×${tile.height}\n状态：${tile.state}\n最后执行 PID：${last.worker_pid}\n当前尝试耗时：${duration} ms${tile.state === 'running' ? '（处理中）' : ''}\n尝试次数：${attempts.length}${tile.retried ? '\n发生过重试' : ''}`;
-      if (workerMode) cell.onclick = () => { selectedWorkerPid = last.worker_pid; selectedTimelinePid = String(last.worker_pid); renderHeatmap(); renderTimeline(); };
+      if (workerMode) cell.onclick = () => {
+        clearTimeout(heatmapClickTimer);
+        heatmapClickTimer = setTimeout(() => {
+          selectedWorkerPid = last.worker_pid;
+          selectedTimelinePid = String(last.worker_pid);
+          renderHeatmap();
+          renderTimeline();
+        }, 500);
+      };
     } else cell.title = `图块 ${tile.id} (${tile.x}, ${tile.y})，${tile.width}×${tile.height}\n等待分配`;
     heatmap.append(cell);
   });
@@ -720,6 +735,7 @@ function drawGrid() {
   });
 }
 
+let gridClickTimer;
 $('#grid').onclick = event => {
   if (showSource) return;
   const canvas = $('#grid');
@@ -727,7 +743,138 @@ $('#grid').onclick = event => {
   const x = (event.clientX - rect.left) * canvas.width / rect.width;
   const y = (event.clientY - rect.top) * canvas.height / rect.height;
   const tile = TileView.tiles(currentJob?.status).find(item => x >= item.x && x < item.x + item.width && y >= item.y && y < item.y + item.height);
-  if (tile) { $('#tile-select').value = tile.id; renderHistory(); openToolDrawer('records'); }
+  if (tile) {
+    clearTimeout(gridClickTimer);
+    gridClickTimer = setTimeout(() => {
+      $('#tile-select').value = tile.id;
+      renderHistory();
+      openToolDrawer('records');
+    }, 500);
+  }
+};
+
+function openTileDetail(tileId) {
+  if (!currentJob?.status || !TileView.tiles(currentJob.status).some(tile => tile.id === tileId)) return;
+  detailTileId = tileId;
+  detailPreviousFocus = document.activeElement;
+  if (activeInfoTip) hideInfoTooltip(activeInfoTip);
+  $('#tile-detail-overlay').hidden = false;
+  document.body.classList.add('tile-detail-open');
+  $('.tile-detail-content').scrollTop = 0;
+  renderTileDetail();
+  $('#tile-detail-close').focus();
+}
+
+function closeTileDetail() {
+  if (detailTileId === null) return;
+  detailTileId = null;
+  $('#tile-detail-overlay').hidden = true;
+  document.body.classList.remove('tile-detail-open');
+  if (detailPreviousFocus?.isConnected) detailPreviousFocus.focus();
+  detailPreviousFocus = null;
+}
+
+$('#tile-detail-close').onclick = closeTileDetail;
+$('#tile-detail-overlay').onclick = event => {
+  if (event.target === $('#tile-detail-overlay')) closeTileDetail();
+};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && detailTileId !== null) closeTileDetail();
+});
+
+function renderTileDetail() {
+  const job = currentJob;
+  const status = job?.status;
+  const tile = TileView.tiles(status).find(item => item.id === detailTileId);
+  if (!tile) { closeTileDetail(); return; }
+  const events = (status.events || []).filter(item => item.tile_id === tile.id)
+    .sort((a, b) => a.timestamp_ms - b.timestamp_ms);
+  const dispatches = events.filter(item => item.event === 'tile_dispatched');
+  const attempts = dispatches.map(start => ({start, end: events.find(item =>
+    item.attempt_id === start.attempt_id && item.worker_pid === start.worker_pid &&
+    ['tile_committed', 'worker_exit'].includes(item.event))}));
+  const last = events[events.length - 1];
+  const state = tile.state === 'complete' ? 'complete' : job.state === 'failed' ? 'failed' : tile.state;
+  const labels = {waiting:'等待派发', running:'处理中', complete:'已完成', failed:'处理失败'};
+  const formatClock = timestamp => new Date(timestamp).toLocaleTimeString('zh-CN', {hour12:false}) + '.' + String(timestamp % 1000).padStart(3, '0');
+  const formatDuration = duration => duration >= 1000 ? `${(duration / 1000).toFixed(2)} 秒` : `${Math.max(0, Math.round(duration))} 毫秒`;
+  $('#tile-detail-title').textContent = `图块 ${tile.id} · 单块执行详情`;
+  $('#tile-detail-subtitle').textContent = `${job.owner} · 作业 ${job.job_id || job.ticket} · ${job.priority === 'high' ? '高优先级' : '普通优先级'}`;
+  $('#tile-detail-state').textContent = labels[state] || state;
+  $('#tile-detail-state').className = `tile-detail-state ${state}`;
+  const metrics = $('#tile-detail-metrics');
+  metrics.replaceChildren();
+  [
+    ['图块位置', `(${tile.x}, ${tile.y})`],
+    ['图块尺寸', `${tile.width} × ${tile.height}`],
+    ['派发次数', String(dispatches.length)],
+    ['参与 PID', [...new Set(dispatches.map(item => item.worker_pid))].join('、') || '—'],
+    ['进程退出次数', String(events.filter(item => item.event === 'worker_exit').length)],
+    ['最后结果', last?.event === 'tile_committed' ? '提交成功' : labels[state] || state]
+  ].forEach(([label, value]) => {
+    const metric = node('div');
+    metric.append(node('span', label), node('strong', value));
+    metrics.append(metric);
+  });
+  const firstTime = events[0]?.timestamp_ms ?? Date.now();
+  const lastTime = state === 'running' ? Date.now() : last?.timestamp_ms ?? firstTime;
+  const span = Math.max(1, lastTime - firstTime);
+  const axis = $('#tile-detail-axis');
+  axis.replaceChildren(node('span', events.length ? `起点 ${formatClock(firstTime)}` : '等待首次派发'));
+  if (events.length) axis.append(node('span', `时间跨度 ${formatDuration(span)}`));
+  const container = $('#tile-detail-attempts');
+  container.replaceChildren();
+  if (!attempts.length) container.append(node('p', '等待工作进程派发。', 'muted small'));
+  attempts.forEach(({start, end}) => {
+    const stopped = end?.event === 'worker_exit';
+    const finish = end?.timestamp_ms ?? (state === 'running' ? Date.now() : lastTime);
+    const outcome = !end ? '处理中' : stopped ? '进程退出' : '提交成功';
+    const row = node('div', undefined, 'tile-detail-attempt');
+    const heading = node('div', undefined, 'tile-detail-attempt-head');
+    heading.append(node('strong', `第 ${start.attempt_id} 次 · PID ${start.worker_pid}`),
+      node('span', `${outcome} · ${formatDuration(finish - start.timestamp_ms)}`));
+    const track = node('div', undefined, 'tile-detail-track');
+    const bar = node('div', undefined, `tile-detail-bar ${!end ? 'running' : stopped ? 'interrupted' : start.attempt_id > 1 ? 'retry' : 'complete'}`);
+    const left = (start.timestamp_ms - firstTime) / span * 100;
+    bar.style.left = `${left}%`;
+    bar.style.width = `${Math.min(100 - left, Math.max(.8, (finish - start.timestamp_ms) / span * 100))}%`;
+    bar.title = `${formatClock(start.timestamp_ms)} → ${end ? formatClock(end.timestamp_ms) : '处理中'}`;
+    track.append(bar);
+    const times = node('div', undefined, 'tile-detail-times');
+    times.append(node('span', `派发 ${formatClock(start.timestamp_ms)}`),
+      node('span', end ? `结束 ${formatClock(end.timestamp_ms)}` : '等待结束'));
+    row.append(heading, track, times);
+    container.append(row);
+  });
+  const body = $('#tile-detail-events');
+  body.replaceChildren();
+  events.forEach((item, index) => {
+    const row = node('tr');
+    [formatClock(item.timestamp_ms), item.attempt_id, item.worker_pid,
+      eventNames[item.event] || item.event,
+      index ? formatDuration(item.timestamp_ms - events[index - 1].timestamp_ms) : '—']
+      .forEach(value => row.append(node('td', value)));
+    if (item.event === 'worker_exit') row.className = 'tile-detail-failure';
+    body.append(row);
+  });
+  if (!events.length) {
+    const row = node('tr');
+    const cell = node('td', '等待首次派发。');
+    cell.colSpan = 5;
+    row.append(cell);
+    body.append(row);
+  }
+}
+
+$('#grid').ondblclick = event => {
+  clearTimeout(gridClickTimer);
+  if (showSource || !currentJob?.status) return;
+  const canvas = $('#grid');
+  const rect = canvas.getBoundingClientRect();
+  const x = (event.clientX - rect.left) * canvas.width / rect.width;
+  const y = (event.clientY - rect.top) * canvas.height / rect.height;
+  const tile = TileView.tiles(currentJob.status).find(item => x >= item.x && x < item.x + item.width && y >= item.y && y < item.y + item.height);
+  if (tile) openTileDetail(tile.id);
 };
 
 function renderTimeline() {
