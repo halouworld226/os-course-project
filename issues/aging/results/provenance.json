@@ -1,12 +1,13 @@
 {
-  "source_head": "9954dbeab8a30598aab3e0dc802f6c44c4f9736c",
+  "source_head": "5f2970279030e52829bd7ab8bcb97851925ed7a5",
   "source_sha256": {
     "extensions/cache/block_cache.hpp": "8ce5515f0b99d74309c51d7b101f3a693d49aecb91b9faeb4ee5cf226d00f3fe",
     "extensions/recovery/checkpoint.cpp": "94148910d17b744b8c71d61b7a11c4a48dad223f1e87f92e60a2252d19f22d32",
     "extensions/recovery/checkpoint.hpp": "70802452dc616650c50f6650c439cb36863af36cc8ae19201d1ad001858f8152",
     "extensions/recovery/state.hpp": "c14ab43c5287f9dd6847a1aba91855867e078ab473ba7f04c603f84a2d8c24e2",
-    "extensions/scheduling/policy_queue.hpp": "d1aa2037be9a36633754b6c95c6f897b77ad3f62dad3187ab8f1583a115adc9d",
-    "extensions/tests/aging_check.cpp": "607ee50a26d06084bf7fd074f9094680b98fc3650b7c7ab29c03a209903b45f3",
+    "extensions/scheduling/policy_queue.hpp": "8ba1d989b019100593aede78f354ce9866786b293148868e9c267d84a5855b40",
+    "extensions/scheduling/tile_priority.hpp": "6b16a41e07e5ae04b5cd0d3fa2e6430cd54760587945a394c9d32c61b1bc39ff",
+    "extensions/tests/aging_check.cpp": "b8fe363f19d6a1dc387099a8d1c94406e3d58df54e511030024f825525772a3f",
     "extensions/tests/cache_check.cpp": "43837c474acf0ecb4f1f9e03e9282aff406df6737b073750484a1691dd1d66c0",
     "extensions/tests/policy_check.cpp": "84a6501c66fe3bc6b745b46d07a84027aa9871ddd90397f50e50b47cb8be0215",
     "extensions/tests/recovery_fixture.cpp": "434f419d22a9d44f3d7bdf4f91e7658f3efaa093080756033708f95dd07494a0",
@@ -28,13 +29,20 @@
     "src/worker.cpp": "4315b80cf803ce23bfdd25ad3bd098824d9c94bb1f25fd16ff9f8819f3592d1d",
     "src/worker.hpp": "61c4e86e425996656fbc9f70cab66baee07e241181039157b5f19214241509d1"
   },
-  "server_sha256": "acc9daa88124ce38e06282926c2987f58b3bd17176d5e029e824518abb0b3857",
-  "original_raw_sha256": "605baa94482798a38c2fc0aab5511f6b13760ab9863d8286560be23d2d8b064e",
-  "raw_encoding": "gzip of exact original UTF-8 JSON",
-  "original_location": "experiments/aging-cache/evidence-docker-wsl2/aging/raw.json",
   "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
-  "repeats": 3,
-  "workers": 4,
-  "delay_ms": 60,
-  "aging_ms": 1000
+  "python": "3.12.3",
+  "server_sha256": "d352b82d7b5e7c82dd371e928a47f320f31153a301058c7d4f87fe94d3b94141",
+  "aging_model": {
+    "name": "tile-numeric-aging-v2",
+    "normal_initial": 0,
+    "high_initial": 4,
+    "maximum": 255,
+    "step_ms": 250,
+    "tie_break": "global_enqueue_fifo",
+    "retry": "new_waiting_episode"
+  },
+  "original_raw_sha256": "56f01dca8d3f4e1af2da82e1cce2b2a372cba07ba93280d75f41ac409217f6ac",
+  "date": "2026-12-09",
+  "working_tree": "local changes on recorded HEAD; exact source SHA256 retained",
+  "environment": "Docker on WSL2, Ubuntu 24.04, 2 pinned logical CPUs, 4 GiB limit"
 }

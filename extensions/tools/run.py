@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--policy', choices=['priority', 'fifo', 'round_robin', 'aging'], default='priority')
-    parser.add_argument('--aging-ms', type=int, default=1000, help='aging threshold, 1..600000 ms')
+    parser.add_argument('--aging-ms', type=int, default=250, help='milliseconds per +1 tile priority step, 1..600000')
     parser.add_argument('--cache-blocks', type=int, default=256)
     parser.add_argument('--no-recovery', action='store_true')
     parser.add_argument('--delay-ms', type=int, default=300)

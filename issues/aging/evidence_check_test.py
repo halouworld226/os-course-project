@@ -12,7 +12,7 @@ class EvidenceChecks(unittest.TestCase):
                 check_provenance(dict(measured, **{key: value}), 'new', 'new-binary', {'src': 'new'})
 
     def test_deployment_wrong_settings_rejected(self):
-        good = dict(policy='aging', aging_ms=1000, recovery=True, cache={'capacity': 4096})
+        good = dict(policy='aging', aging_ms=250, recovery=True, cache={'capacity': 4096})
         check_configuration(good)
         for key, value in [('policy', 'priority'), ('aging_ms', 500), ('recovery', False), ('cache', {'capacity': 0})]:
             with self.assertRaises(ValueError):

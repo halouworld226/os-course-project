@@ -174,7 +174,7 @@ async function refresh() {
       if (currentUser !== user) return;
       renderCache(extension.cache);
       const policy = {priority: '严格优先级', fifo: '先入先出', round_robin: '作业轮转', aging: '老化调度'}[extension.policy] || extension.policy;
-      setInfoTip($('#queue-info'), `按服务端队列顺序显示等待中的图块和忙碌进程。当前策略：${policy}${extension.policy === 'aging' ? `，普通队首等待 ${extension.aging_ms} 毫秒后获得派发机会` : ''}。演示按钮会创建真实作业，并把图块延时设为至少 1 秒；故障恢复演示启动后可终止忙碌 PID。下方汇总当前作业列表中各 PID 的图块记录。`);
+      setInfoTip($('#queue-info'), `按服务端队列顺序显示等待中的图块和忙碌进程。当前策略：${policy}${extension.policy === 'aging' ? `，等待中的图块每 ${extension.aging_ms} 毫秒提升一级，同级按入队顺序派发` : ''}。演示按钮会创建真实作业，并把图块延时设为至少 1 秒；故障恢复演示启动后可终止忙碌 PID。下方汇总当前作业列表中各 PID 的图块记录。`);
     } catch (error) {
       if (currentUser === user) $('#cache-capacity').textContent = `缓存状态读取失败：${error.message}`;
     }
