@@ -205,7 +205,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--delay-ms', type=int, default=60)
-    parser.add_argument('--aging-ms', type=int, default=1000)
+    parser.add_argument('--aging-ms', type=int, default=250, help='milliseconds per +1 tile priority step')
     parser.add_argument('--window-ms', type=int, default=2000)
     parser.add_argument('--timeout', type=float, default=90)
     parser.add_argument('--smoke', action='store_true', help='one repeat, verification only')
@@ -227,13 +227,14 @@ def main():
                     platform=platform.platform(), python=platform.python_version(),
                     server=str(args.server), server_sha256=hashlib.sha256(args.server.read_bytes()).hexdigest(),
                     repeats=args.repeats, delay_ms=args.delay_ms, aging_ms=args.aging_ms,
+                    aging_model=dict(name='tile-numeric-aging-v2', normal_initial=0, high_initial=4, maximum=255, step_ms=args.aging_ms, tie_break='global_enqueue_fifo', retry='new_waiting_episode'),
                     workers=4, cache_blocks=0, recovery=False, auto_failure=False,
                     workloads={s: workload(s) for s in ('backlog', 'light')},
                     notes=[
                         'Artificial per-tile delay exposes scheduling; these rates are not native compute performance.',
                         'Waits start immediately before ENQUEUE and include admission/network overhead.',
-                        'Queue aging itself starts at enqueue using steady_clock; threshold is a service opportunity, not a deadline.',
-                        'Each promoted normal tile is followed by a high tile if high work remains.',
+                        'Each tile ages from its enqueue time: min(255, initial + floor(wait_ms / aging_ms)).',
+                        'Both classes age; largest effective priority wins, with global enqueue FIFO for ties. Image priority remains unchanged.',
                         'Event timestamps use wall clock with 1 ms precision; queue selection uses monotonic time.',
                         'Final status observed every 20 ms; QUEUES sampled every 50 ms with request overhead.',
                         'Sampled nonempty queues support contention at observation times, not all instants.',

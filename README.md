@@ -90,7 +90,7 @@ python3 web.py --port 8080 --data "$HOME/.local/share/os-course-project/web" --w
 python3 web.py --server ./build/os_server --data "$HOME/.local/share/os-course-project/local-demo"
 ```
 
-它同样有真实进程、队列和图像结果。课程网络验收运行上面的 TCP 模式和 `--tcp` 测试。Windows 原生开发可用 UCRT MinGW g++，执行 `python build.py --test`，再运行 `powershell -ExecutionPolicy Bypass -File start.ps1`。脚本编译并启动扩展版，默认使用 32 个 worker、aging 调度、1000 毫秒老化阈值、256 块数据缓存和零图块延时；可用 `-Workers`、`-Policy`、`-AgingMs`、`-CacheBlocks`、`-DelayMs` 调整。正式演示仍在 Linux 完成。
+它同样有真实进程、队列和图像结果。课程网络验收运行上面的 TCP 模式和 `--tcp` 测试。Windows 原生开发可用 UCRT MinGW g++，执行 `python build.py --test`，再运行 `powershell -ExecutionPolicy Bypass -File start.ps1`。脚本编译并启动扩展版，默认使用 32 个 worker、[图块逐级 Aging](issues/aging/README.md) 调度、每 250 毫秒提升一级、256 块数据缓存和零图块延时；可用 `-Workers`、`-Policy`、`-AgingMs`、`-CacheBlocks`、`-DelayMs` 调整。正式演示仍在 Linux 完成。
 
 ## 3. 人工测试与截图清单
 

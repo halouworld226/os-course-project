@@ -2,7 +2,7 @@
     [int]$Port = 8000,
     [int]$Workers = 32,
     [ValidateSet('priority','fifo','round_robin','aging')][string]$Policy = 'aging',
-    [int]$AgingMs = 1000,
+    [int]$AgingMs = 250,
     [int]$CacheBlocks = 256,
     [int]$DelayMs = 0
 )

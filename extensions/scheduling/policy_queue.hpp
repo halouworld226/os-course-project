@@ -11,6 +11,7 @@
 #include <utility>
 #include <chrono>
 #include <charconv>
+#include "tile_priority.hpp"
 namespace os_ext {
 enum class SchedulingPolicy { Priority, Fifo, RoundRobin, Aging };
 inline SchedulingPolicy parse_scheduling_policy(const std::string& value) {
@@ -30,7 +31,7 @@ inline const char* scheduling_policy_name(SchedulingPolicy policy) {
     throw std::invalid_argument("invalid scheduling policy");
 }
 inline unsigned parse_aging_ms(const std::string& value) {
-    if (value.empty()) return 1000;
+    if (value.empty()) return TilePriority::default_step_ms;
     unsigned result = 0;
     const auto end = value.data() + value.size();
     const auto parsed = std::from_chars(value.data(), end, result);
@@ -54,12 +55,15 @@ template<class Task, class Clock = std::chrono::steady_clock> class PolicyQueue 
                   std::is_nothrow_move_assignable<Task>::value,
                   "policy tasks must support nonthrowing moves");
     std::deque<Task> high_, normal_;
-    struct Enqueue { std::uint64_t order; typename Clock::time_point time; };
+    struct Enqueue {
+        std::uint64_t order;
+        typename Clock::time_point time;
+        TilePriority priority;
+    };
     std::deque<Enqueue> high_order_, normal_order_;
     std::list<std::string> rotation_;
     SchedulingPolicy policy_;
     std::chrono::milliseconds aging_;
-    bool promoted_last_ = false;
     std::uint64_t next_ = 0;
 
     static std::size_t find_job(const std::deque<Task>& queue, const std::string& id) {
@@ -68,10 +72,11 @@ template<class Task, class Clock = std::chrono::steady_clock> class PolicyQueue 
         return index;
     }
 public:
-    explicit PolicyQueue(SchedulingPolicy policy = SchedulingPolicy::Priority, unsigned aging_ms = 1000)
+    explicit PolicyQueue(SchedulingPolicy policy = SchedulingPolicy::Priority,
+                         unsigned aging_ms = TilePriority::default_step_ms)
         : policy_(policy), aging_(aging_ms) {
         if (aging_ms < 1 || aging_ms > 600000)
-            throw std::invalid_argument("aging threshold must be 1..600000 ms");
+            throw std::invalid_argument("aging step must be 1..600000 ms");
     }
     SchedulingPolicy policy() const { return policy_; }
     unsigned aging_ms() const { return static_cast<unsigned>(aging_.count()); }
@@ -87,7 +92,8 @@ public:
         const bool new_job = policy_ == SchedulingPolicy::RoundRobin &&
             std::find(rotation_.begin(), rotation_.end(), task.job->id) == rotation_.end();
         if (new_job) rotation_.push_back(task.job->id);
-        try { sequence.push_back({next_, policy_ == SchedulingPolicy::Aging ? Clock::now() : typename Clock::time_point{}}); }
+        try { sequence.push_back({next_, policy_ == SchedulingPolicy::Aging ? Clock::now() : typename Clock::time_point{},
+                                  TilePriority::from_image(high)}); }
         catch (...) { if (new_job) rotation_.pop_back(); throw; }
         try { queue.push_back(std::move(task)); }
         catch (...) {
@@ -112,14 +118,18 @@ public:
         if ((policy_ == SchedulingPolicy::Fifo || policy_ == SchedulingPolicy::RoundRobin) &&
             take_high && ni < normal_.size())
             take_high = high_order_[hi].order < normal_order_[ni].order;
-        // An expired normal head gets a service opportunity, followed by one
-        // high dispatch if available. Alternation prevents a normal flood
-        // from reversing starvation. The threshold is not a latency deadline.
-        if (policy_ == SchedulingPolicy::Aging) {
-            const bool promote = take_high && !normal_.empty() && !promoted_last_ &&
-                Clock::now() - normal_order_.front().time >= aging_;
-            if (promote) take_high = false;
-            promoted_last_ = promote;
+        // Recompute numerical tile priorities at dispatch. Within each initial
+        // class the oldest tile always has the greatest effective priority;
+        // comparing the two heads therefore finds the global maximum in O(1).
+        // At equal scores (including saturation), use global enqueue FIFO.
+        if (policy_ == SchedulingPolicy::Aging && take_high && !normal_.empty()) {
+            const auto now = Clock::now();
+            const auto score = [&](const Enqueue& entry) {
+                return entry.priority.effective(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(now - entry.time), aging_ms());
+            };
+            const auto hp = score(high_order_.front()), np = score(normal_order_.front());
+            take_high = hp > np || (hp == np && high_order_.front().order < normal_order_.front().order);
         }
         auto& queue = take_high ? high_ : normal_;
         auto& sequence = take_high ? high_order_ : normal_order_;

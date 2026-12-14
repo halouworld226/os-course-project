@@ -20,7 +20,7 @@ def check_provenance(measured, head, binary_hash, sources):
 
 
 def check_configuration(settings):
-    if (settings.get('policy') != 'aging' or settings.get('aging_ms') != 1000
+    if (settings.get('policy') != 'aging' or settings.get('aging_ms') != 250
             or settings.get('recovery') is not True or settings.get('cache', {}).get('capacity') != 4096):
         raise ValueError(f'Deployment configuration mismatch: {settings}')
 

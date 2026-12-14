@@ -1,1 +1,4 @@
 *.ppm binary
+# Keep checksums of the published Aging results stable across checkouts.
+issues/aging/results/*.csv text eol=lf
+issues/aging/results/*.json text eol=lf
